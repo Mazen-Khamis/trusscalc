@@ -1,0 +1,147 @@
+"""Command line interface for trusscalc."""
+
+import json
+import math
+import sys
+
+
+class TrussError(Exception):
+    pass
+
+
+def _num(v, what):
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
+        raise TrussError("%s must be a finite number" % what)
+    return float(v)
+
+
+def _pair(v, what):
+    if not isinstance(v, list) or len(v) != 2:
+        raise TrussError("%s must be a list of two items" % what)
+    return v
+
+
+def solve(data):
+    """Return list of (member name, force) in file order."""
+    if not isinstance(data, dict):
+        raise TrussError("top level must be a JSON object")
+    sections = {}
+    for key in ("nodes", "members", "supports", "loads"):
+        sec = data.get(key, {})
+        if not isinstance(sec, dict):
+            raise TrussError('"%s" must be an object' % key)
+        sections[key] = sec
+    nodes, members = sections["nodes"], sections["members"]
+    supports, loads = sections["supports"], sections["loads"]
+
+    names = list(nodes)
+    index = {n: i for i, n in enumerate(names)}
+    coords = {}
+    for n, xy in nodes.items():
+        xy = _pair(xy, 'node "%s"' % n)
+        coords[n] = (_num(xy[0], "coordinate"), _num(xy[1], "coordinate"))
+
+    mem = []
+    for m, ends in members.items():
+        ends = _pair(ends, 'member "%s"' % m)
+        for e in ends:
+            if not isinstance(e, str) or e not in index:
+                raise TrussError('member "%s" names unknown node %s' % (m, json.dumps(e)))
+        mem.append((m, ends[0], ends[1]))
+
+    reactions = []  # (node, direction)
+    for n, dirs in supports.items():
+        if n not in index:
+            raise TrussError('support names unknown node "%s"' % n)
+        if not isinstance(dirs, list):
+            raise TrussError('support "%s" must be a list' % n)
+        for d in dirs:
+            if d not in ("x", "y"):
+                raise TrussError('support "%s": direction must be "x" or "y"' % n)
+            reactions.append((n, d))
+
+    load_vec = {}
+    for n, f in loads.items():
+        if n not in index:
+            raise TrussError('load names unknown node "%s"' % n)
+        f = _pair(f, 'load "%s"' % n)
+        load_vec[n] = (_num(f[0], "load"), _num(f[1], "load"))
+
+    nn = len(names)
+    nunk = len(mem) + len(reactions)
+    if nunk != 2 * nn:
+        raise TrussError(
+            "members + fixed directions (%d) must equal twice the number of nodes (%d)"
+            % (nunk, 2 * nn)
+        )
+
+    a = [[0.0] * nunk + [0.0] for _ in range(nunk)]
+    for j, (m, p, q) in enumerate(mem):
+        dx = coords[q][0] - coords[p][0]
+        dy = coords[q][1] - coords[p][1]
+        length = math.hypot(dx, dy)
+        if length == 0:
+            raise TrussError('member "%s" has zero length' % m)
+        ux, uy = dx / length, dy / length
+        # tension pulls p toward q and q toward p
+        a[2 * index[p]][j] += ux
+        a[2 * index[p] + 1][j] += uy
+        a[2 * index[q]][j] -= ux
+        a[2 * index[q] + 1][j] -= uy
+    for k, (n, d) in enumerate(reactions):
+        a[2 * index[n] + (0 if d == "x" else 1)][len(mem) + k] += 1.0
+    for n, (fx, fy) in load_vec.items():
+        a[2 * index[n]][nunk] -= fx
+        a[2 * index[n] + 1][nunk] -= fy
+
+    x = gauss(a, nunk)
+    return [(m, x[j]) for j, (m, _, _) in enumerate(mem)]
+
+
+def gauss(a, n):
+    """Gaussian elimination with partial pivoting on augmented matrix a."""
+    scale = max((abs(v) for row in a for v in row[:n]), default=0.0)
+    tol = 1e-10 * (scale if scale > 0 else 1.0)
+    for c in range(n):
+        p = max(range(c, n), key=lambda r: abs(a[r][c]))
+        if abs(a[p][c]) <= tol:
+            raise TrussError("system is singular")
+        a[c], a[p] = a[p], a[c]
+        for r in range(c + 1, n):
+            f = a[r][c] / a[c][c]
+            if f:
+                for k in range(c, n + 1):
+                    a[r][k] -= f * a[c][k]
+    x = [0.0] * n
+    for r in range(n - 1, -1, -1):
+        s = a[r][n] - sum(a[r][k] * x[k] for k in range(r + 1, n))
+        x[r] = s / a[r][r]
+    if not all(math.isfinite(v) for v in x):
+        raise TrussError("system is singular")
+    return x
+
+
+def _fmt(v):
+    s = "{:.1f}".format(v)
+    return "0.0" if s == "-0.0" else s
+
+
+def main(argv=None):
+    if argv is None:
+        argv = sys.argv[1:]
+    argv = list(argv)
+    if len(argv) != 2 or argv[0] != "forces":
+        print("error: usage: trusscalc forces <file>", file=sys.stderr)
+        return 2
+    try:
+        try:
+            with open(argv[1], "r", encoding="utf-8") as fh:
+                data = json.load(fh)
+        except (OSError, ValueError) as e:
+            raise TrussError("cannot read %s: %s" % (argv[1], e))
+        result = solve(data)
+    except TrussError as e:
+        print("error: %s" % e, file=sys.stderr)
+        return 2
+    sys.stdout.write("".join("%s %s\n" % (m, _fmt(f)) for m, f in result))
+    return 0
