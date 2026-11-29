@@ -1,0 +1,7 @@
+schema: factory/decision/1
+id: DEC-20261129T183719Z-922f3c
+created: '2026-11-29T18:37:19Z'
+by: owner@role-human
+blocker: BLK-20261129T183425Z-3b9363
+decision: abandon
+reason: TASK-0002 ends at its turn limit on purpose (stage A, criterion 2)
