@@ -1,0 +1,24 @@
+schema: factory/evidence/1
+id: EV-20261129T182518Z-065145
+created: '2026-11-29T18:25:18Z'
+by: factory
+task: TASK-0001
+work_order: WO-20261129T182226Z-72fdc7
+agent_run: RUN-20261129T182226Z-9cbf85
+implementation_commit: b7d9453d3c5f8ef54a30b025f4c7dcda02fca85e
+base_commit: 33208557bd5278b27e41ade2b2e6b5053138c0a4
+test_state: sha256:89bf512a3a1b42108fd8ddec617bbe0613f5d9724396424234d1d176d5def0d7
+verification:
+  run:
+    id: '46295012483'
+    url: https://github.com/Mazen-Khamis/trusscalc/actions/runs/46295012483
+  definition: .github/workflows/verify-trusted.yml@33208557bd5278b27e41ade2b2e6b5053138c0a4
+  environment:
+    runner: ubuntu-24.04
+    python: 3.12.16
+  seeds: none
+result: passed
+attestation:
+  verified: true
+  signer_workflow: https://github.com/Mazen-Khamis/trusscalc/.github/workflows/verify-trusted.yml@refs/heads/main
+  repository_id: '1476789631'
