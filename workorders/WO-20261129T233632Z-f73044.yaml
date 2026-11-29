@@ -1,0 +1,36 @@
+schema: factory/workorder/1
+id: WO-20261129T233632Z-f73044
+created: '2026-11-29T23:36:32Z'
+by: factory
+run: RUN-20261129T233632Z-756159
+task: TASK-0003
+base_commit: a2efbe57fa1d4d7d48eb3d26e1f5054108f94cb5
+starts_from:
+  approval: APR-20261129T233529Z-8d84b7
+  states:
+    frame: sha256:f34713a0c77669707cb18d8abe22dff1605f95cb6e290e4d5da15dce8877e73c
+    requirement: sha256:e4e1acdca9e188a8e9efc9f8dbc6068c091887d39c49d0d35e9d8a0405fe9a2a
+    task: sha256:408450a435f5723cc78b868a99319ad20bfb0587752153ecf8a7c35721c0c04f
+    tests: sha256:3e2e8206a751c31edc8d3c77ba8e754f1c453d3ed73d13e6e9d4d706616b25f1
+instruction: 'Add a second command to the package trusscalc in src/trusscalc/: trusscalc
+  reactions <file>. The file has the format of trusscalc forces (REQ-0001). The support
+  reactions are already unknowns of the linear system that cli.py solves for the member
+  forces: one unknown per fixed direction of a support, in the order of "supports"
+  in the file and of the directions within each support. Reuse that solution; do not
+  write a second solver. A reaction is the force the support exerts on the truss,
+  positive in the direction of the x or y axis. Print one line per fixed direction:
+  the node name, one space, the direction "x" or "y", one space, the reaction with
+  exactly one decimal (format "{:.1f}"), and nothing else on standard output. Print
+  -0.0 as 0.0. Every truss that trusscalc forces refuses is refused by trusscalc reactions
+  in the same way: a message starting with "error:" on standard error, nothing on
+  standard output, exit code 2. The usage message names both commands. trusscalc forces
+  must keep exactly its present behaviour and output. Use only the Python standard
+  library. Change no file outside src/trusscalc/.'
+allowed_paths:
+- src/trusscalc/
+limits:
+  time_minutes: 15
+  turns: 25
+adapter: claude-code
+model_requested: claude-sonnet-5-5
+credential: CRED-trusscalc-1
