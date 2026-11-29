@@ -1,0 +1,28 @@
+schema: factory/task/1
+id: TASK-0001
+requirement: REQ-0001
+acceptance_tests: [tests/acceptance/test_forces.py]
+test_support: [tests/acceptance/data/triangle.json, tests/acceptance/data/right_angle.json, tests/acceptance/data/warren.json, tests/acceptance/data/not_determinate.json]
+allowed_paths: [src/trusscalc/]
+instruction: >-
+  Create the Python package trusscalc under src/trusscalc/ with three files: __init__.py, cli.py and __main__.py.
+  Use only the Python standard library; no third-party package is installed.
+  cli.py defines main(argv=None) -> int; __main__.py calls sys.exit(main()), so that both "python -m trusscalc"
+  and the console script "trusscalc" (already declared in pyproject.toml) run it.
+  The only command is: trusscalc forces <file>.
+  The file is JSON with four objects:
+  "nodes" maps a node name to [x, y] in metres;
+  "members" maps a member name to [node, node];
+  "supports" maps a node name to a list of fixed directions, each "x" or "y";
+  "loads" maps a node name to [fx, fy] in newtons.
+  Compute the axial force of every member with the method of joints: one equation for x and one for y at every node,
+  unknowns are the member forces and one reaction per fixed direction; solve the linear system with Gaussian
+  elimination with partial pivoting. A member force is positive in tension.
+  Print one line per member, in the order of "members" in the file: the member name, one space, the force with
+  exactly one decimal (format "{:.1f}"), and nothing else on standard output. Print -0.0 as 0.0.
+  If the number of members plus the number of fixed directions is not twice the number of nodes, or the system is
+  singular, or a member or support names an unknown node, print a message starting with "error:" to standard
+  error, nothing to standard output, and return exit code 2.
+  Change no file outside src/trusscalc/.
+limits: {time_minutes: 15, turns: 25, runs: 3}
+model: claude-sonnet-5-5

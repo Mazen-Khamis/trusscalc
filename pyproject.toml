@@ -1,0 +1,15 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "trusscalc"
+version = "0.0.0"
+description = "Member forces of plane, statically determinate pin-jointed trusses"
+requires-python = ">=3.12"
+
+[project.scripts]
+trusscalc = "trusscalc.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
