@@ -1,0 +1,41 @@
+schema: factory/workorder/1
+id: WO-20261129T182226Z-72fdc7
+created: '2026-11-29T18:22:26Z'
+by: factory
+run: RUN-20261129T182226Z-9cbf85
+task: TASK-0001
+base_commit: 33208557bd5278b27e41ade2b2e6b5053138c0a4
+starts_from:
+  approval: APR-20261129T182156Z-43e4ab
+  states:
+    frame: sha256:f34713a0c77669707cb18d8abe22dff1605f95cb6e290e4d5da15dce8877e73c
+    requirement: sha256:b54169344cf95704fef119af82d15c34049e5c80c4b70c3ed3c986e4fa84dea4
+    task: sha256:dc0e808da7196bcf0b37defece068c172850c8174faf5c2a41f0a49a5c3f8254
+    tests: sha256:89bf512a3a1b42108fd8ddec617bbe0613f5d9724396424234d1d176d5def0d7
+instruction: 'Create the Python package trusscalc under src/trusscalc/ with three
+  files: __init__.py, cli.py and __main__.py. Use only the Python standard library;
+  no third-party package is installed. cli.py defines main(argv=None) -> int; __main__.py
+  calls sys.exit(main()), so that both "python -m trusscalc" and the console script
+  "trusscalc" (already declared in pyproject.toml) run it. The only command is: trusscalc
+  forces <file>. The file is JSON with four objects: "nodes" maps a node name to [x,
+  y] in metres; "members" maps a member name to [node, node]; "supports" maps a node
+  name to a list of fixed directions, each "x" or "y"; "loads" maps a node name to
+  [fx, fy] in newtons. Compute the axial force of every member with the method of
+  joints: one equation for x and one for y at every node, unknowns are the member
+  forces and one reaction per fixed direction; solve the linear system with Gaussian
+  elimination with partial pivoting. A member force is positive in tension. Print
+  one line per member, in the order of "members" in the file: the member name, one
+  space, the force with exactly one decimal (format "{:.1f}"), and nothing else on
+  standard output. Print -0.0 as 0.0. If the number of members plus the number of
+  fixed directions is not twice the number of nodes, or the system is singular, or
+  a member or support names an unknown node, print a message starting with "error:"
+  to standard error, nothing to standard output, and return exit code 2. Change no
+  file outside src/trusscalc/.'
+allowed_paths:
+- src/trusscalc/
+limits:
+  time_minutes: 15
+  turns: 25
+adapter: claude-code
+model_requested: claude-sonnet-5-5
+credential: CRED-trusscalc-1
