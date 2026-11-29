@@ -1051,7 +1051,8 @@ class GhCommand:
 
     def result_file(self, run_id: int) -> bytes | None:
         """`result.json` of the artifact `result` of a run of `verify-trusted`, or None if the run left none."""
-        listed = json.loads(self._run("api", "-H", "Accept: application/vnd.github+json",
+        # With -f or -F and no method, `gh api` sends POST, and GitHub answers 404 (finding of OC-01, 29 Nov 2026).
+        listed = json.loads(self._run("api", "--method", "GET", "-H", "Accept: application/vnd.github+json",
                                       f"repos/{self.repo}/actions/runs/{int(run_id)}/artifacts", "-F", "per_page=100"))
         named = [a for a in listed.get("artifacts", []) if a.get("name") == "result" and not a.get("expired")]
         if not named:
