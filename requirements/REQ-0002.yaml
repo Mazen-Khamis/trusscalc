@@ -1,0 +1,8 @@
+schema: factory/requirement/1
+id: REQ-0002
+statement: For a truss described as in REQ-0001, the command trusscalc reactions <file> prints the reaction of every fixed direction of every support, in newtons, positive in the direction of the axis.
+acceptance_criteria:
+  - The output has one line per fixed direction, in the order of "supports" in the file and of the directions within each support, with the node name, one space, the direction x or y, one space and the reaction with one decimal.
+  - The reactions agree with the equilibrium of the whole truss within 0.5 N for a triangle, a right-angled truss and a Warren truss.
+  - A truss that trusscalc forces refuses is refused in the same way, with exit code 2, nothing on standard output, and a message on standard error that starts with "error:".
+  - The command trusscalc forces <file> keeps the behaviour of REQ-0001.

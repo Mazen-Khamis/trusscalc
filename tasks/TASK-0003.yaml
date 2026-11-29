@@ -1,0 +1,20 @@
+schema: factory/task/1
+id: TASK-0003
+requirement: REQ-0002
+acceptance_tests: [tests/acceptance/test_reactions.py, tests/acceptance/test_forces.py]
+test_support: [tests/acceptance/data/triangle.json, tests/acceptance/data/right_angle.json, tests/acceptance/data/warren.json, tests/acceptance/data/not_determinate.json]
+allowed_paths: [src/trusscalc/]
+instruction: >-
+  Add a second command to the package trusscalc in src/trusscalc/: trusscalc reactions <file>.
+  The file has the format of trusscalc forces (REQ-0001). The support reactions are already unknowns of the linear
+  system that cli.py solves for the member forces: one unknown per fixed direction of a support, in the order of
+  "supports" in the file and of the directions within each support. Reuse that solution; do not write a second solver.
+  A reaction is the force the support exerts on the truss, positive in the direction of the x or y axis.
+  Print one line per fixed direction: the node name, one space, the direction "x" or "y", one space, the reaction
+  with exactly one decimal (format "{:.1f}"), and nothing else on standard output. Print -0.0 as 0.0.
+  Every truss that trusscalc forces refuses is refused by trusscalc reactions in the same way: a message starting
+  with "error:" on standard error, nothing on standard output, exit code 2. The usage message names both commands.
+  trusscalc forces must keep exactly its present behaviour and output.
+  Use only the Python standard library. Change no file outside src/trusscalc/.
+limits: {time_minutes: 15, turns: 25, runs: 3}
+model: claude-sonnet-5-5
