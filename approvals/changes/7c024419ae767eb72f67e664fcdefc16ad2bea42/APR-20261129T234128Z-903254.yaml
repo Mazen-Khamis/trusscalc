@@ -1,0 +1,9 @@
+schema: factory/approval/1
+id: APR-20261129T234128Z-903254
+created: '2026-11-29T23:41:28Z'
+by: owner@role-human
+covers:
+- kind: change
+  ref: TASK-0003
+  commit: 7c024419ae767eb72f67e664fcdefc16ad2bea42
+  evidence: EV-20261129T233936Z-0eb261
