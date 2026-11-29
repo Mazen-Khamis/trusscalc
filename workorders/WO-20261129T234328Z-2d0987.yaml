@@ -1,0 +1,29 @@
+schema: factory/workorder/1
+id: WO-20261129T234328Z-2d0987
+created: '2026-11-29T23:43:28Z'
+by: factory
+run: RUN-20261129T234328Z-afe515
+task: TASK-0002
+base_commit: be383ea4eaf90c60f03e078bf3f86d25437f9b5d
+starts_from:
+  approval: APR-20261129T234258Z-353b28
+  states:
+    frame: sha256:f34713a0c77669707cb18d8abe22dff1605f95cb6e290e4d5da15dce8877e73c
+    requirement: sha256:b54169344cf95704fef119af82d15c34049e5c80c4b70c3ed3c986e4fa84dea4
+    task: sha256:0c0c7aa5f7258cca7d6565e5ec31c649c0608b869fa9b088337f5be4102acb0e
+    tests: sha256:89bf512a3a1b42108fd8ddec617bbe0613f5d9724396424234d1d176d5def0d7
+instruction: 'This task exists to show a recorded blocker (stage A, criterion 2);
+  its turn limit of 1 is deliberately too small. Implement REQ-0001 as TASK-0001 describes:
+  the package trusscalc under src/trusscalc/ with __init__.py, cli.py and __main__.py,
+  the command trusscalc forces <file>, the method of joints solved by Gaussian elimination
+  with partial pivoting, one line per member with one decimal, and exit code 2 with
+  a message starting with "error:" for a truss that is not statically determinate.
+  Change no file outside src/trusscalc/.'
+allowed_paths:
+- src/trusscalc/
+limits:
+  time_minutes: 10
+  turns: 1
+adapter: claude-code
+model_requested: claude-sonnet-5-5
+credential: CRED-trusscalc-1
