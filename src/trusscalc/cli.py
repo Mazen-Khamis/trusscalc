@@ -23,6 +23,14 @@ def _pair(v, what):
 
 def solve(data):
     """Return list of (member name, force) in file order."""
+    return solve_all(data)[0]
+
+
+def solve_all(data):
+    """Return (member forces, reactions) from one solution of the system.
+
+    Member forces: list of (member name, force). Reactions: list of
+    (node, direction, force the support exerts on the truss)."""
     if not isinstance(data, dict):
         raise TrussError("top level must be a JSON object")
     sections = {}
@@ -95,7 +103,9 @@ def solve(data):
         a[2 * index[n] + 1][nunk] -= fy
 
     x = gauss(a, nunk)
-    return [(m, x[j]) for j, (m, _, _) in enumerate(mem)]
+    forces = [(m, x[j]) for j, (m, _, _) in enumerate(mem)]
+    reacts = [(n, d, x[len(mem) + k]) for k, (n, d) in enumerate(reactions)]
+    return forces, reacts
 
 
 def gauss(a, n):
@@ -130,8 +140,11 @@ def main(argv=None):
     if argv is None:
         argv = sys.argv[1:]
     argv = list(argv)
-    if len(argv) != 2 or argv[0] != "forces":
-        print("error: usage: trusscalc forces <file>", file=sys.stderr)
+    if len(argv) != 2 or argv[0] not in ("forces", "reactions"):
+        print(
+            "error: usage: trusscalc forces <file> | trusscalc reactions <file>",
+            file=sys.stderr,
+        )
         return 2
     try:
         try:
@@ -139,9 +152,13 @@ def main(argv=None):
                 data = json.load(fh)
         except (OSError, ValueError) as e:
             raise TrussError("cannot read %s: %s" % (argv[1], e))
-        result = solve(data)
+        forces, reacts = solve_all(data)
     except TrussError as e:
         print("error: %s" % e, file=sys.stderr)
         return 2
-    sys.stdout.write("".join("%s %s\n" % (m, _fmt(f)) for m, f in result))
+    if argv[0] == "forces":
+        out = "".join("%s %s\n" % (m, _fmt(f)) for m, f in forces)
+    else:
+        out = "".join("%s %s %s\n" % (n, d, _fmt(f)) for n, d, f in reacts)
+    sys.stdout.write(out)
     return 0
