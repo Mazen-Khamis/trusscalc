@@ -1,0 +1,58 @@
+schema: factory/run/1
+id: RUN-20261129T183333Z-b73923
+created: '2026-11-29T18:34:23Z'
+by: factory
+work_order: WO-20261129T183333Z-6d394b
+started: '2026-11-29T18:33:47Z'
+ended: '2026-11-29T18:34:13Z'
+outcome: failed
+reason:
+  code: turn_limit
+  text: The run ended at its turn limit of 1 turns.
+provenance:
+  adapter:
+    name: claude-code
+    version: '1'
+  agent:
+    name: Claude Code
+    version: 2.1.330
+  provider: anthropic
+  credential: CRED-trusscalc-1
+  credential_expires_at: not reported
+  model_requested: claude-sonnet-5-5
+  model_reported: claude-sonnet-5-5
+  parameters:
+    max_turns: 1
+    allowed_tools:
+    - Read
+    - Edit
+    - Write
+    - Glob
+    - Grep
+    restricted: true
+    permission_prompts: none
+  usage:
+    billing: subscription
+    source: reported by Claude Code in the job
+    models:
+      claude-sonnet-5-5:
+        input: 2
+        output: 279
+        cache_creation: 606
+        cache_read: 4712
+    tokens:
+      input: 2
+      output: 279
+      cache_creation: 606
+      cache_read: 4712
+    estimated_cost_usd: 0.0056892
+    billed_cost_usd: null
+    turns: 2
+  report: ok
+  terminal_reason: max_turns
+  session: 30cda632-fd26-4082-a7c5-8096beb05a75
+  platform_run:
+    id: '46295935133'
+    url: https://github.com/Mazen-Khamis/trusscalc/actions/runs/46295935133
+package: none
+implementation_commit: none
