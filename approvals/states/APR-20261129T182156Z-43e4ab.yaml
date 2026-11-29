@@ -1,0 +1,17 @@
+schema: factory/approval/1
+id: APR-20261129T182156Z-43e4ab
+created: '2026-11-29T18:21:56Z'
+by: owner@role-human
+covers:
+- kind: frame
+  ref: trusscalc
+  state: sha256:f34713a0c77669707cb18d8abe22dff1605f95cb6e290e4d5da15dce8877e73c
+- kind: requirement
+  ref: REQ-0001
+  state: sha256:b54169344cf95704fef119af82d15c34049e5c80c4b70c3ed3c986e4fa84dea4
+- kind: task
+  ref: TASK-0001
+  state: sha256:dc0e808da7196bcf0b37defece068c172850c8174faf5c2a41f0a49a5c3f8254
+- kind: tests
+  ref: TASK-0001
+  state: sha256:89bf512a3a1b42108fd8ddec617bbe0613f5d9724396424234d1d176d5def0d7
