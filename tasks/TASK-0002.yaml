@@ -1,0 +1,14 @@
+schema: factory/task/1
+id: TASK-0002
+requirement: REQ-0001
+acceptance_tests: [tests/acceptance/test_forces.py]
+test_support: [tests/acceptance/data/triangle.json, tests/acceptance/data/right_angle.json, tests/acceptance/data/warren.json, tests/acceptance/data/not_determinate.json]
+allowed_paths: [src/trusscalc/]
+instruction: >-
+  This task exists to show a recorded blocker (stage A, criterion 2); its turn limit of 1 is deliberately too small.
+  Implement REQ-0001 as TASK-0001 describes: the package trusscalc under src/trusscalc/ with __init__.py, cli.py
+  and __main__.py, the command trusscalc forces <file>, the method of joints solved by Gaussian elimination with
+  partial pivoting, one line per member with one decimal, and exit code 2 with a message starting with "error:"
+  for a truss that is not statically determinate. Change no file outside src/trusscalc/.
+limits: {time_minutes: 10, turns: 1, runs: 1}
+model: claude-sonnet-5-5
