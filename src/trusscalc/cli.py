@@ -131,6 +131,33 @@ def gauss(a, n):
     return x
 
 
+def lengths(data):
+    """Return list of (member name, length) in file order."""
+    if not isinstance(data, dict):
+        raise TrussError("top level must be a JSON object")
+    nodes = data.get("nodes", {})
+    members = data.get("members", {})
+    for key, sec in (("nodes", nodes), ("members", members)):
+        if not isinstance(sec, dict):
+            raise TrussError('"%s" must be an object' % key)
+    coords = {}
+    for n, xy in nodes.items():
+        xy = _pair(xy, 'node "%s"' % n)
+        coords[n] = (_num(xy[0], "coordinate"), _num(xy[1], "coordinate"))
+    result = []
+    for m, ends in members.items():
+        ends = _pair(ends, 'member "%s"' % m)
+        for e in ends:
+            if not isinstance(e, str) or e not in coords:
+                raise TrussError('member "%s" names unknown node %s' % (m, json.dumps(e)))
+        p, q = coords[ends[0]], coords[ends[1]]
+        d = math.hypot(q[0] - p[0], q[1] - p[1])
+        if not math.isfinite(d):
+            raise TrussError('member "%s" has non-finite length' % m)
+        result.append((m, d))
+    return result
+
+
 def _fmt(v):
     s = "{:.1f}".format(v)
     return "0.0" if s == "-0.0" else s
@@ -140,9 +167,10 @@ def main(argv=None):
     if argv is None:
         argv = sys.argv[1:]
     argv = list(argv)
-    if len(argv) != 2 or argv[0] not in ("forces", "reactions"):
+    if len(argv) != 2 or argv[0] not in ("forces", "reactions", "lengths"):
         print(
-            "error: usage: trusscalc forces <file> | trusscalc reactions <file>",
+            "error: usage: trusscalc forces <file> | trusscalc reactions <file>"
+            " | trusscalc lengths <file>",
             file=sys.stderr,
         )
         return 2
@@ -152,11 +180,16 @@ def main(argv=None):
                 data = json.load(fh)
         except (OSError, ValueError) as e:
             raise TrussError("cannot read %s: %s" % (argv[1], e))
-        forces, reacts = solve_all(data)
+        if argv[0] == "lengths":
+            lens = lengths(data)
+        else:
+            forces, reacts = solve_all(data)
     except TrussError as e:
         print("error: %s" % e, file=sys.stderr)
         return 2
-    if argv[0] == "forces":
+    if argv[0] == "lengths":
+        out = "".join("%s %s\n" % (m, "{:.3f}".format(d)) for m, d in lens)
+    elif argv[0] == "forces":
         out = "".join("%s %s\n" % (m, _fmt(f)) for m, f in forces)
     else:
         out = "".join("%s %s %s\n" % (n, d, _fmt(f)) for n, d, f in reacts)
