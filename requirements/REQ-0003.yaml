@@ -1,0 +1,8 @@
+schema: factory/requirement/1
+id: REQ-0003
+statement: For a truss described as in REQ-0001, the command trusscalc lengths <file> prints the length of every member, in metres.
+acceptance_criteria:
+  - The output has one line per member, in the order of "members" in the file, with the name of the member, one space and its length with three decimals.
+  - The lengths agree with the distance between the two nodes of each member within 0.0005 m for a triangle, a right-angled truss and a Warren truss.
+  - A file that cannot be read is refused with exit code 2, nothing on standard output, and a message on standard error that starts with "error:".
+  - The commands trusscalc forces <file> and trusscalc reactions <file> keep the behaviour of REQ-0001 and REQ-0002.
