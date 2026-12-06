@@ -1,0 +1,33 @@
+schema: factory/workorder/1
+id: WO-20261206T213717Z-b4f704
+created: '2026-12-06T21:37:17Z'
+by: factory
+run: RUN-20261206T213717Z-6b8a9b
+task: TASK-0004
+base_commit: dcd5d625b1c67aa8c95e6e6fcbf40e7e0c06935b
+starts_from:
+  approval: APR-20261206T213631Z-99f03f
+  states:
+    frame: sha256:1178bccd93ac41335d763921a306d09f95908c374e94ed0d31ae9c9c5fcaf40a
+    requirement: sha256:2d65389aa39a2e9b900c53588f96373b0a27d1860122d94bac32eb2f86985695
+    task: sha256:366d3906db731df0a935279198da33df3e74092681805077a622b9706184f1e2
+    tests: sha256:ad792a4e42858a0c7db995ca15ccc7239430350fb4493d9cb697a42aaf1e9e8c
+instruction: 'Add a third command to the package trusscalc in src/trusscalc/: trusscalc
+  lengths <file>. The file has the format of trusscalc forces (REQ-0001). Print one
+  line per member, in the order of "members" in the file: the member name, one space,
+  and the distance between its two nodes in metres with exactly three decimals (format
+  "{:.3f}"), and nothing else on standard output. The command needs no supports and
+  no loads to be valid and does not check whether the truss is statically determinate.
+  A file that cannot be read is refused like in trusscalc forces: a message starting
+  with "error:" on standard error, nothing on standard output, exit code 2. The usage
+  message names all three commands. trusscalc forces and trusscalc reactions must
+  keep exactly their present behaviour and output. Use only the Python standard library.
+  Change no file outside src/trusscalc/.'
+allowed_paths:
+- src/trusscalc/
+limits:
+  time_minutes: 15
+  turns: 25
+adapter: claude-code
+model_requested: claude-sonnet-5-5
+credential: CRED-trusscalc-1
