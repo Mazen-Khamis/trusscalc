@@ -1,0 +1,61 @@
+schema: factory/run/1
+id: RUN-20261206T213717Z-6b8a9b
+created: '2026-12-06T21:38:25Z'
+by: factory
+work_order: WO-20261206T213717Z-b4f704
+started: '2026-12-06T21:37:33Z'
+ended: '2026-12-06T21:38:10Z'
+outcome: completed
+reason:
+  code: none
+  text: ''
+provenance:
+  adapter:
+    name: claude-code
+    version: '1'
+  agent:
+    name: Claude Code
+    version: 2.1.330
+  provider: anthropic
+  credential: CRED-trusscalc-1
+  credential_expires_at: not reported
+  model_requested: claude-sonnet-5-5
+  model_reported: claude-sonnet-5-5
+  parameters:
+    max_turns: 25
+    allowed_tools:
+    - Read
+    - Edit
+    - Write
+    - Glob
+    - Grep
+    restricted: true
+    permission_prompts: none
+  usage:
+    billing: subscription
+    source: reported by Claude Code in the job
+    models:
+      claude-sonnet-5-5:
+        input: 8
+        output: 2129
+        cache_creation: 6326
+        cache_read: 23144
+    tokens:
+      input: 8
+      output: 2129
+      cache_creation: 6326
+      cache_read: 23144
+    estimated_cost_usd: 0.0489244
+    billed_cost_usd: null
+    turns: 6
+  report: ok
+  terminal_reason: completed
+  session: 8874f80a-7ccf-4573-91f2-185b5797397b
+  platform_run:
+    id: '47705047243'
+    url: https://github.com/Mazen-Khamis/trusscalc/actions/runs/47705047243
+package:
+  sha256: 53f430724efcbe3a68c70ce513642acfd86ecdb52921e093bb09c983c129d16b
+  files:
+  - src/trusscalc/cli.py
+implementation_commit: c63186e3f7920b984b1d7fb7473a928eae96635e
