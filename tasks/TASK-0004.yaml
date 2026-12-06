@@ -1,0 +1,18 @@
+schema: factory/task/1
+id: TASK-0004
+requirement: REQ-0003
+acceptance_tests: [tests/acceptance/test_lengths.py, tests/acceptance/test_forces.py, tests/acceptance/test_reactions.py]
+test_support: [tests/acceptance/data/triangle.json, tests/acceptance/data/right_angle.json, tests/acceptance/data/warren.json, tests/acceptance/data/not_determinate.json]
+allowed_paths: [src/trusscalc/]
+instruction: >-
+  Add a third command to the package trusscalc in src/trusscalc/: trusscalc lengths <file>.
+  The file has the format of trusscalc forces (REQ-0001). Print one line per member, in the order of "members" in
+  the file: the member name, one space, and the distance between its two nodes in metres with exactly three
+  decimals (format "{:.3f}"), and nothing else on standard output. The command needs no supports and no loads to be
+  valid and does not check whether the truss is statically determinate.
+  A file that cannot be read is refused like in trusscalc forces: a message starting with "error:" on standard
+  error, nothing on standard output, exit code 2. The usage message names all three commands.
+  trusscalc forces and trusscalc reactions must keep exactly their present behaviour and output.
+  Use only the Python standard library. Change no file outside src/trusscalc/.
+limits: {time_minutes: 15, turns: 25, runs: 3}
+model: claude-sonnet-5-5
