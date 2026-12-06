@@ -38,12 +38,25 @@ The evidence record and the work order are signed with the recording key only.
 Nothing is taken from them without a second source: the result file must carry
 an attestation of `verify-trusted` of this repository, and the test state must
 be the one a human approved. A stolen recording key therefore passes nothing.
+
+Sessions (ADR-0013, proposed with RC-005): a grant, signed by a human approver,
+names the public key of a session. From the commit after the grant on, that
+key is a permitted signer of the records branch, `<grant id>@role-session`,
+for the approval and the rejection of a change and the end of its own session
+only; a line of the list of signers never names a session. An approval or a
+rejection signed by a session key counts only under the signed policy
+`.factory/policy.yaml` of the default branch, which the grant and the record
+name by its hash, given before `valid_until` of the grant, within its count and
+without an end record; an approval must also be checked before `valid_until`,
+a rejection stands once given (RC-005, O-8 as the human corrected it on 6 Dec
+2026). Such a record fails alone; the branch stays valid.
 """
 
 from __future__ import annotations
 
 import argparse
 import calendar
+import hashlib
 import io
 import json
 import os
@@ -74,10 +87,19 @@ OWNER_WAIT = 360
 _ARTIFACT = re.compile(r"(requirements|tasks)/((?:REQ|TASK)-\d{4})\.yaml")
 EVIDENCE_FILES = ("bundle.jsonl", "evidence.yaml", "result.json", "trusted_root.jsonl")
 
-ROLE_HUMAN, ROLE_FACTORY = "human", "factory"
-_ROLE_SUFFIX = {"@role-human": ROLE_HUMAN, "@role-factory": ROLE_FACTORY}
-ROLE_OF_KIND = {"approval": ROLE_HUMAN, "rejection": ROLE_HUMAN, "decision": ROLE_HUMAN,
-                "workorder": ROLE_FACTORY, "run": ROLE_FACTORY, "evidence": ROLE_FACTORY, "blocker": ROLE_FACTORY}
+ROLE_HUMAN, ROLE_FACTORY, ROLE_SESSION = "human", "factory", "session"
+_ROLE_SUFFIX = {"@role-human": ROLE_HUMAN, "@role-factory": ROLE_FACTORY, "@role-session": ROLE_SESSION}
+# kind of record -> the roles whose key may sign it (ADR-0013, point 3)
+ROLES_OF_KIND = {"approval": (ROLE_HUMAN, ROLE_SESSION), "rejection": (ROLE_HUMAN, ROLE_SESSION), "decision": (ROLE_HUMAN,),
+                 "grant": (ROLE_HUMAN,), "session-end": (ROLE_SESSION,),
+                 "workorder": (ROLE_FACTORY,), "run": (ROLE_FACTORY,), "evidence": (ROLE_FACTORY,), "blocker": (ROLE_FACTORY,)}
+# The policy of the project for sessions (ADR-0013, point 1): a file of the default branch, signed as a file by a human
+# approver in this namespace. Every session stays within these bounds, whatever the policy says.
+POLICY_PATH = ".factory/policy.yaml"
+POLICY_SIGNATURE_PATH = ".factory/policy.yaml.sig"
+POLICY_NAMESPACE = "factory-policy"
+LONGEST_SESSION_HOURS, MOST_SESSION_APPROVALS = 4, 10
+_TASK = re.compile(r"^TASK-\d{4}$")
 
 _COMMIT = re.compile(r"[0-9a-f]{40}")
 _ID = r"\d{8}T\d{6}Z-[0-9a-f]{6}"
@@ -89,6 +111,8 @@ _PATHS = (
     ("run", re.compile(rf"^runs/(RUN-{_ID})\.yaml$")),
     ("blocker", re.compile(rf"^blockers/(BLK-{_ID})\.yaml$")),
     ("decision", re.compile(rf"^decisions/(DEC-{_ID})\.yaml$")),
+    ("grant", re.compile(rf"^sessions/(SES-{_ID})\.yaml$")),
+    ("session-end", re.compile(rf"^sessions/ends/(END-{_ID})\.yaml$")),
 )
 _EVIDENCE_PATH = re.compile(rf"^evidence/(EV-{_ID})/evidence\.yaml$")
 _GOOD_SIGNATURE = re.compile(r'^Good "git" signature for (\S+) with \S+ key \S+\s*$', re.MULTILINE)
@@ -117,6 +141,7 @@ class Entry:
     commit: str
     signer: str
     data: dict[str, Any]
+    time: int = 0                                     # committer time of the commit, seconds since the epoch, UTC
 
 
 @dataclass(frozen=True)
@@ -181,7 +206,13 @@ def role_of(principal: str) -> str:
     for suffix, role in _ROLE_SUFFIX.items():
         if principal.endswith(suffix) and len(principal) > len(suffix):
             return role
-    raise ValueError(f"principal {principal!r} ends with neither @role-human nor @role-factory")
+    raise ValueError(f"principal {principal!r} ends with none of @role-human, @role-factory and @role-session")
+
+
+def session_signer_line(grant: Entry) -> bytes:
+    """The line of the list of signers a grant adds: the session key, for Git's namespace only (ADR-0013, point 3)."""
+    key_type, key = grant.data["session_key"].split()[:2]
+    return f'{grant.id}@role-session namespaces="git" {key_type} {key}\n'.encode("utf-8")
 
 
 def parse_signers(text: bytes) -> dict[str, str]:
@@ -207,9 +238,11 @@ def parse_signers(text: bytes) -> dict[str, str]:
                 raise ValueError(f"line {number}: the option {option!r} is not allowed; allowed are namespaces=\"…\" "
                                  "and valid-after or valid-before with a time in UTC, like valid-before=\"20261127120000Z\"")
         try:
-            role_of(principal)
+            role = role_of(principal)
         except ValueError as exc:
             raise ValueError(f"line {number}: {exc}") from None
+        if role == ROLE_SESSION:
+            raise ValueError(f"line {number}: {principal} is a session; a session key is granted on the records branch, never listed")
         if key in result and result[key] != principal:
             raise ValueError(f"line {number}: the same key is listed for {result[key]} and {principal}")
         result[key] = principal
@@ -246,36 +279,42 @@ def read_records(records_dir: Path | str, ref: str, signers_file: Path | str, ap
     entries: list[Entry] = []
     seen: dict[str, str] = {}
     times: dict[str, int] = {}
-    for index, line in enumerate(_text(listed.stdout).splitlines()):
-        stamp, commit, *parents = line.split()
-        times[commit] = int(stamp)
-        if index == 0 and parents:
-            raise RuleError(f"records commit {commit}: the first commit of the branch must have no parent")
-        if index > 0 and len(parents) != 1:
-            raise RuleError(f"records commit {commit}: has {len(parents)} parents; every commit must have exactly one")
-        if parents and parents[0] in times and times[commit] <= times[parents[0]]:
-            raise RuleError(f"records commit {commit}: its committer time {times[commit]} is not later than that of its parent "
-                            f"({times[parents[0]]}); the times of the records branch must only increase")
-        if times[commit] > now + FUTURE_TOLERANCE:
-            raise RuleError(f"records commit {commit}: its committer time {times[commit]} lies in the future, more than "
-                            f"{FUTURE_TOLERANCE} seconds after the time of this check ({now})")
-        try:
-            entry = _check_commit(records_dir, commit, index == 0, signers_file, approvers)
-        except RuleError as exc:
-            raise RuleError(f"records commit {commit}: {exc}") from None
-        if entry is None:
-            continue
-        if entry.id in seen:
-            raise RuleError(f"records commit {commit}: the identifier {entry.id} was already used in commit {seen[entry.id]}")
-        seen[entry.id] = commit
-        entries.append(entry)
+    with tempfile.TemporaryDirectory(prefix="factory-signers-") as tmp:
+        # The list of the default branch, plus one line per grant that lies earlier on the branch (ADR-0013, point 3).
+        signers = Path(tmp) / "allowed_signers"
+        signers.write_bytes(signers_file.read_bytes())
+        for index, line in enumerate(_text(listed.stdout).splitlines()):
+            stamp, commit, *parents = line.split()
+            times[commit] = int(stamp)
+            if index == 0 and parents:
+                raise RuleError(f"records commit {commit}: the first commit of the branch must have no parent")
+            if index > 0 and len(parents) != 1:
+                raise RuleError(f"records commit {commit}: has {len(parents)} parents; every commit must have exactly one")
+            if parents and parents[0] in times and times[commit] <= times[parents[0]]:
+                raise RuleError(f"records commit {commit}: its committer time {times[commit]} is not later than that of its parent "
+                                f"({times[parents[0]]}); the times of the records branch must only increase")
+            if times[commit] > now + FUTURE_TOLERANCE:
+                raise RuleError(f"records commit {commit}: its committer time {times[commit]} lies in the future, more than "
+                                f"{FUTURE_TOLERANCE} seconds after the time of this check ({now})")
+            try:
+                entry = _check_commit(records_dir, commit, index == 0, signers, approvers, times[commit])
+            except RuleError as exc:
+                raise RuleError(f"records commit {commit}: {exc}") from None
+            if entry is None:
+                continue
+            if entry.id in seen:
+                raise RuleError(f"records commit {commit}: the identifier {entry.id} was already used in commit {seen[entry.id]}")
+            seen[entry.id] = commit
+            entries.append(entry)
+            if entry.kind == "grant":
+                signers.write_bytes(signers.read_bytes() + session_signer_line(entry))
     if not listed.stdout.strip():
         raise RuleError("the records branch has no commit")
     return entries
 
 
 def _check_commit(records_dir: Path | str, commit: str, first: bool, signers_file: Path | str,
-                  approvers: tuple[str, ...]) -> Entry | None:
+                  approvers: tuple[str, ...], time_of_commit: int = 0) -> Entry | None:
     raw = _git(records_dir, "diff-tree", "--no-renames", "-r", "--root", "--no-commit-id", "-z", commit)
     if raw.returncode != 0:
         raise RuleError(f"its changes cannot be read: {_text(raw.stderr)}")
@@ -328,17 +367,29 @@ def _check_commit(records_dir: Path | str, commit: str, first: bool, signers_fil
         if problem:
             raise RuleError(f"{record_path}: {problem}")
 
-    if role != ROLE_OF_KIND[kind]:
+    if role not in ROLES_OF_KIND[kind]:
         raise RuleError(f"{record_path}: a record of kind {kind} must be signed with a key of role "
-                        f"{ROLE_OF_KIND[kind]}, but the commit is signed by {principal}")
-    if role == ROLE_HUMAN:
-        if data.get("by") != principal:
-            raise RuleError(f"{record_path}: field 'by' is {data.get('by')}, but the commit is signed by {principal}")
-        if principal not in approvers:
-            raise RuleError(f"{record_path}: {principal} is not an approver in the frame of the project")
-    elif data.get("by") != "factory":
-        raise RuleError(f"{record_path}: field 'by' is {data.get('by')}, but the commit is signed with the recording key")
-    return Entry(kind, data["id"], record_path, commit, principal, data)
+                        f"{' or '.join(ROLES_OF_KIND[kind])}, but the commit is signed by {principal}")
+    if role == ROLE_FACTORY:
+        if data.get("by") != "factory":
+            raise RuleError(f"{record_path}: field 'by' is {data.get('by')}, but the commit is signed with the recording key")
+    elif data.get("by") != principal:
+        raise RuleError(f"{record_path}: field 'by' is {data.get('by')}, but the commit is signed by {principal}")
+    elif role == ROLE_HUMAN and principal not in approvers:
+        raise RuleError(f"{record_path}: {principal} is not an approver in the frame of the project")
+    elif role == ROLE_SESSION and (problem := _session_problem(kind, principal, data)):
+        raise RuleError(f"{record_path}: {problem}")
+    return Entry(kind, data["id"], record_path, commit, principal, data, time_of_commit)
+
+
+def _session_problem(kind: str, principal: str, data: dict[str, Any]) -> str | None:
+    """Why a record signed with a session key is not one the key may sign, or None (ADR-0013, point 3)."""
+    grant_id = principal.rsplit("@", 1)[0]
+    if kind == "approval" and data["covers"][0].get("kind") != "change":
+        return f"a session key approves changes only; {principal} cannot approve states"
+    if data.get("session") != grant_id:
+        return f"names the session {data.get('session')}, but the commit is signed with the key of {grant_id}"
+    return None
 
 
 def _record_of(added: list[str]) -> tuple[str, str]:
@@ -441,7 +492,7 @@ def certificate_problem(attestation: dict[str, Any], identity: str, repository_i
 
 def check_merge(records_dir: Path | str, trusted_dir: Path | str, head: str, allowed_signers: Path | str, gh, *,
                 pull_request: int, records_ref: str = "HEAD", trusted_ref: str = "HEAD",
-                stored_attestation: bool = False) -> Decision:
+                stored_attestation: bool = False, now: int | None = None) -> Decision:
     """Whether the commit `head` of the pull request may be merged (section 6.2, steps 3 to 8).
 
     `records_dir` is a repository that holds the records branch at `records_ref`;
@@ -455,22 +506,36 @@ def check_merge(records_dir: Path | str, trusted_dir: Path | str, head: str, all
     without it, the attestation is asked from GitHub, as `approval-gate` does.
     Everything else is the same.
 
-    Passes only if no rejection exists for the commit and one approval of the
-    change satisfies every condition. Never raises for a refusal: the reasons
-    are returned.
+    Passes only if no rejection that counts exists for the commit and one
+    approval of the change satisfies every condition. An approval or a
+    rejection signed by a session key counts only under the conditions of
+    ADR-0013, point 4, at the UTC time `now` of this check; a rejection that
+    fails them is ignored, one that holds them stands, as one of the human key
+    does. Never raises for a refusal: the reasons are returned.
     """
     if not _COMMIT.fullmatch(head or ""):
         return Decision(False, (f"{head!r} is not a commit identifier",))
     records_dir, trusted_dir, allowed_signers = _absolute(records_dir), _absolute(trusted_dir), _absolute(allowed_signers)
+    now = int(time.time()) if now is None else now
     try:
-        records, default_head = _trusted_records(records_dir, records_ref, trusted_dir, trusted_ref, allowed_signers)
+        records, default_head, approvers = _trusted_records(records_dir, records_ref, trusted_dir, trusted_ref, allowed_signers, now)
     except RuleError as exc:
         return Decision(False, (str(exc),))
 
-    rejections = [r for r in records if r.kind == "rejection" and r.data["covers"][0].get("commit") == head]
-    if rejections:
+    reasons: list[str] = []
+    counting = []
+    for rejection in (r for r in records if r.kind == "rejection" and r.data["covers"][0].get("commit") == head):
+        try:
+            problems = _session_problems(rejection, records, trusted_dir, default_head, allowed_signers, approvers, now)
+        except (KeyError, TypeError, IndexError, ValueError, AttributeError) as exc:
+            problems = [f"a record it relies on does not have the expected form ({type(exc).__name__}: {exc})"]
+        if problems:                                       # a rejection of a session outside its grant or its policy does not count
+            reasons += [f"{rejection.id} does not count: {problem}" for problem in problems]
+        else:
+            counting.append(rejection)
+    if counting:
         return Decision(False, tuple(f"the commit {head} was rejected by {r.signer} with {r.id}: {r.data.get('reason')}"
-                                     for r in rejections))
+                                     for r in counting))
     approvals = [r for r in records if r.kind == "approval" and r.path.startswith(f"approvals/changes/{head}/")]
     if not approvals:
         return Decision(False, (f"no approval of a change exists for the commit {head}",))
@@ -486,11 +551,12 @@ def check_merge(records_dir: Path | str, trusted_dir: Path | str, head: str, all
         return Decision(False, (f"GitHub could not be asked: {exc}",))
 
     by_id = {r.id: r for r in records}
-    reasons: list[str] = []
     for approval in approvals:
         try:
-            problems, evidence = _approval_problems(approval, by_id, records_dir, head, default_head, pull_request,
-                                                    repository, attempts, gh, stored_attestation)
+            problems = _session_problems(approval, records, trusted_dir, default_head, allowed_signers, approvers, now)
+            more, evidence = _approval_problems(approval, by_id, records_dir, head, default_head, pull_request,
+                                                repository, attempts, gh, stored_attestation)
+            problems += more
         except (KeyError, TypeError, IndexError, ValueError, AttributeError) as exc:
             problems, evidence = [f"a record it relies on does not have the expected form ({type(exc).__name__}: {exc})"], None
         if not problems:
@@ -499,8 +565,9 @@ def check_merge(records_dir: Path | str, trusted_dir: Path | str, head: str, all
     return Decision(False, tuple(reasons))
 
 
-def _trusted_records(records_dir, records_ref, trusted_dir, trusted_ref, allowed_signers) -> tuple[list[Entry], str]:
-    """The checked records and the head of the default branch, from the trusted checkout only."""
+def _trusted_records(records_dir, records_ref, trusted_dir, trusted_ref, allowed_signers,
+                     now: int) -> tuple[list[Entry], str, tuple[str, ...]]:
+    """The checked records, the head of the default branch and its approvers, from the trusted checkout only."""
     resolved = _git(trusted_dir, "rev-parse", "--verify", "--quiet", f"{trusted_ref}^{{commit}}")
     if resolved.returncode != 0:
         raise RuleError(f"the default branch cannot be read at {trusted_ref}")
@@ -518,7 +585,95 @@ def _trusted_records(records_dir, records_ref, trusted_dir, trusted_ref, allowed
     approvers = frame.get("approvers") if isinstance(frame, dict) else None
     if not isinstance(approvers, list) or not approvers or not all(isinstance(a, str) for a in approvers):
         raise RuleError(f"{FRAME_PATH} of the default branch names no approvers")
-    return read_records(records_dir, records_ref, allowed_signers, tuple(approvers)), default_head
+    return read_records(records_dir, records_ref, allowed_signers, tuple(approvers), now), default_head, tuple(approvers)
+
+
+def _session_problems(record: Entry, records: list[Entry], trusted_dir, default_head: str, allowed_signers: Path,
+                      approvers: tuple[str, ...], now: int) -> list[str]:
+    """Why an approval or a rejection signed by a session key does not count (ADR-0013, point 4); empty for one of a human.
+
+    4.1 holds by construction: the signer `<grant id>@role-session` exists only
+    through the line the grant of that identifier added, so the grant lies
+    earlier on the branch, is signed by a human approver and names the key.
+    Both kinds count toward the count of the session. A rejection stands once
+    given: only its own committer time, not the time of the check, is held
+    against `valid_until`, and only an end record before it on the branch.
+    """
+    if role_of(record.signer) != ROLE_SESSION:
+        return []
+    approval = record
+    grant = next(r for r in records if r.kind == "grant" and r.id == approval.data["session"])
+    until = _time_of(grant.data["valid_until"])
+    problems: list[str] = []
+    problem, policy = _policy(trusted_dir, default_head, allowed_signers, approvers)            # 4.2 and 4.3
+    if problem:
+        problems.append(problem)
+    else:
+        if not (policy["hash"] == grant.data["policy"] == approval.data.get("policy")):
+            problems.append(f"the policy of the default branch is {policy['hash']}; the grant {grant.id} names "
+                            f"{grant.data['policy']} and the approval {approval.data.get('policy')}")
+        task = approval.data["covers"][0].get("ref")
+        if "change" not in policy["session"]["approves"]:
+            problems.append("the policy does not allow a session to decide on a change")
+        if policy["session"]["tasks"] != "all" and task not in policy["session"]["tasks"]:
+            problems.append(f"the policy does not allow a session to decide on {task}")
+        hours = (until - _time_of(grant.data["created"])) / 3600
+        if hours > min(policy["session"]["max_hours"], LONGEST_SESSION_HOURS) or \
+                grant.data["max_approvals"] > min(policy["session"]["max_approvals"], MOST_SESSION_APPROVALS):
+            problems.append(f"the grant {grant.id} exceeds the policy or the bounds of {LONGEST_SESSION_HOURS} hours "
+                            f"and {MOST_SESSION_APPROVALS} approvals")
+    if approval.time > until:                                                                        # 4.4
+        problems.append(f"the {approval.kind} was committed at {approval.time}, after the session {grant.id} ended "
+                        f"({grant.data['valid_until']})")
+    if approval.kind == "approval" and now >= until:
+        problems.append(f"the session {grant.id} was valid until {grant.data['valid_until']}, which has passed")
+    ended = [r for r in records if r.kind == "session-end" and r.data.get("session") == grant.id]
+    if approval.kind == "rejection":
+        ended = [r for r in ended if records.index(r) < records.index(approval)]
+    if ended:
+        problems.append(f"the session {grant.id} ended with {ended[0].id}")
+    given = [r.id for r in records if r.kind in ("approval", "rejection") and r.data.get("session") == grant.id]   # 4.5
+    if given.index(approval.id) >= grant.data["max_approvals"]:
+        problems.append(f"the {approval.kind} is number {given.index(approval.id) + 1} of the session {grant.id}, "
+                        f"which may give {grant.data['max_approvals']} (approvals and rejections count alike)")
+    return problems
+
+
+def _time_of(stamp: str) -> int:
+    return calendar.timegm(time.strptime(stamp, "%Y-%m-%dT%H:%M:%SZ"))
+
+
+def _policy(trusted_dir, default_head: str, allowed_signers: Path, approvers: tuple[str, ...]) -> tuple[str | None, dict | None]:
+    """The signed policy at the head of the default branch: (problem, None) or (None, {hash, session}) (ADR-0013, point 1)."""
+    try:
+        content, signature = _show(trusted_dir, default_head, POLICY_PATH), _show(trusted_dir, default_head, POLICY_SIGNATURE_PATH)
+    except RuleError as exc:
+        return f"{exc}; no approval of a session counts without a signed policy", None
+    try:
+        data = yaml.safe_load(content.decode("utf-8"))
+    except (yaml.YAMLError, UnicodeDecodeError):
+        return f"{POLICY_PATH} is not valid YAML", None
+    session = data.get("session") if isinstance(data, dict) else None
+    if data.get("schema") != "factory/policy/1" or not isinstance(session, dict):
+        return f"{POLICY_PATH} is not a policy of the form factory/policy/1", None
+    approves, tasks = session.get("approves"), session.get("tasks")
+    well_formed = (isinstance(approves, list) and approves and all(a == "change" for a in approves)
+                   and (tasks == "all" or (isinstance(tasks, list) and tasks and all(isinstance(t, str) and _TASK.match(t) for t in tasks)))
+                   and type(session.get("max_hours")) is int and 1 <= session["max_hours"] <= LONGEST_SESSION_HOURS
+                   and type(session.get("max_approvals")) is int and 1 <= session["max_approvals"] <= MOST_SESSION_APPROVALS)
+    if not well_formed:
+        return f"{POLICY_PATH} does not have the form factory/policy/1 asks for", None
+    with tempfile.TemporaryDirectory(prefix="factory-policy-") as tmp:
+        signature_file = Path(tmp) / "policy.sig"
+        signature_file.write_bytes(signature)
+        for approver in approvers:
+            if role_of(approver) != ROLE_HUMAN:
+                continue
+            verified = subprocess.run(["ssh-keygen", "-Y", "verify", "-f", str(allowed_signers), "-I", approver,
+                                       "-n", POLICY_NAMESPACE, "-s", str(signature_file)], input=content, capture_output=True)
+            if verified.returncode == 0:
+                return None, {"hash": "sha256:" + hashlib.sha256(content).hexdigest(), "session": session}
+    return f"the signature of {POLICY_PATH} verifies for no human approver of the frame in the namespace {POLICY_NAMESPACE}", None
 
 
 def _approval_problems(approval: Entry, by_id: dict[str, Entry], records_dir, head: str, default_head: str,
