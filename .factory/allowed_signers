@@ -1,2 +1,3 @@
-owner@role-human ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKsBdnsvR0Xkvmpky9v6YBcgoD13NooCFgZm/3UacKC1
+owner@role-human valid-before="20261206200000Z" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKsBdnsvR0Xkvmpky9v6YBcgoD13NooCFgZm/3UacKC1
 recorder@role-factory ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIL6/4/6g5f/FY6i6Fo5HDxaiBr6UZc1dQDs1bRaIZrFn
+owner@role-human ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOwVlC7hiXlh1fbOcuXIT2PrQXtA2zG9nO3Svx3g1mQj
