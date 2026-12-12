@@ -1,0 +1,227 @@
+# Shipped by the AI Software Factory. Protected content of the project: it changes
+# only through a change to the default branch that is itself verified and approved.
+#
+# Specification: RC-013 and ADR-0016 (option A); github-and-ci.md, section 7.3.
+#
+# The job drafts a task from an intent of the human: first its questions, then
+# the requirement, the task and the acceptance tests. It reads two commits and
+# nothing else: the default branch at the commit it was dispatched on, as the
+# trusted copy, and the branch of the draft at the commit the core named. It
+# never checks out the records branch or a task branch and never sees a diff,
+# a trace or a run of a task. It writes to no repository; its token can only
+# read. The agent has file tools only; what it writes leaves the job as a patch
+# that the core applies to the draft branch after its own check.
+name: factory-draft
+
+run-name: draft ${{ inputs.task }} ${{ inputs.draft_commit }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      task:
+        description: The task that is drafted (TASK-…)
+        required: true
+        type: string
+      draft_commit:
+        description: The head of the branch draft/TASK-… the core wrote
+        required: true
+        type: string
+      phase:
+        description: questions or draft
+        required: true
+        type: string
+      requirement:
+        description: The requirement the draft adds (REQ-…)
+        required: true
+        type: string
+      model:
+        description: The model of the drafting agent
+        required: true
+        type: string
+      turns:
+        description: The turn limit of this phase
+        required: true
+        type: string
+      agent_minutes:
+        description: The time limit of this phase, in minutes
+        required: true
+        type: string
+      job_minutes:
+        description: agent_minutes plus the setup margin, computed by the core
+        required: true
+        type: string
+
+# Two phases of one draft never run at the same time.
+concurrency:
+  group: factory-draft-${{ inputs.task }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  draft:
+    runs-on: ubuntu-24.04
+    timeout-minutes: ${{ fromJSON(inputs.job_minutes) }}
+    env:
+      TASK: ${{ inputs.task }}
+      DRAFT_COMMIT: ${{ inputs.draft_commit }}
+      PHASE: ${{ inputs.phase }}
+      REQUIREMENT: ${{ inputs.requirement }}
+      MODEL: ${{ inputs.model }}
+      TURNS: ${{ inputs.turns }}
+      AGENT_MINUTES: ${{ inputs.agent_minutes }}
+      JOB_MINUTES: ${{ inputs.job_minutes }}
+      RUN_ATTEMPT: ${{ github.run_attempt }}
+      PLATFORM_RUN: ${{ github.run_id }}
+      BASE_COMMIT: ${{ github.sha }}
+      DISPATCHED_REF: ${{ github.ref }}
+      DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+    steps:
+      # 1. Only the first attempt, only from the default branch. WORK is a
+      # folder outside every checkout.
+      - name: Refuse every attempt but the first
+        run: |
+          if [ "$RUN_ATTEMPT" != "1" ]; then
+            echo "::error::attempt $RUN_ATTEMPT of this run is refused; the core starts a new run"
+            exit 1
+          fi
+          if [ "$DISPATCHED_REF" != "refs/heads/$DEFAULT_BRANCH" ]; then
+            echo "::error::the drafting job runs from the default branch only"
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/draft/report" "$RUNNER_TEMP/draft/package" "$RUNNER_TEMP/draft/bin"
+          echo "WORK=$RUNNER_TEMP/draft" >> "$GITHUB_ENV"
+
+      # 2. The trusted copy: the default branch at the commit of this run. Its
+      # scripts and its list of signers judge the draft checkout.
+      - name: Check out the default branch at the commit of this run
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          path: trusted
+          persist-credentials: false
+
+      # 3. The draft at the commit the core named, with enough history to see
+      # that it descends from the trusted commit. No other branch is fetched.
+      - name: Check out the draft branch at the commit the core named
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.draft_commit }}
+          path: project
+          fetch-depth: 20
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12.16"
+
+      - name: Install PyYAML in the pinned version
+        env:
+          PYYAML: "pyyaml==6.0.3 --hash=sha256:ba1cc08a7ccde2d2ec775841541641e4548226580ab850948cbfda66a1befcdc"
+        run: |
+          printf '%s\n' "$PYYAML" > "$WORK/requirements.txt"
+          python -m pip install --quiet --require-hashes --only-binary :all: --no-deps -r "$WORK/requirements.txt"
+
+      # 4. The draft checkout is the trusted commit plus the intent folder, in
+      # commits signed with the recording key; the instruction of the agent is
+      # written from that folder and nothing else.
+      - name: Check the draft checkout and write the instruction
+        id: check
+        run: python trusted/.factory/agent/draft_job.py check --project project --signers trusted/.factory/allowed_signers --work "$WORK"
+
+      # The agent works in `project` and gets no Git folder.
+      - name: Take the Git folder out of the reach of the agent
+        if: steps.check.outcome == 'success'
+        run: mv project/.git "$WORK/project.git"
+
+      - name: Install Gitleaks in the pinned version
+        if: steps.check.outcome == 'success'
+        env:
+          GITLEAKS_VERSION: 8.30.1
+          GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+        run: |
+          curl -fsSL -o "$WORK/gitleaks.tar.gz" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  $WORK/gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf "$WORK/gitleaks.tar.gz" -C "$WORK/bin" gitleaks
+
+      - name: Set up Node
+        if: steps.check.outcome == 'success'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22.23.5"
+
+      - name: Install the agent in the pinned version
+        id: install
+        if: steps.check.outcome == 'success'
+        run: |
+          mkdir -p "$WORK/tools"
+          cp trusted/.factory/agent/package.json trusted/.factory/agent/package-lock.json "$WORK/tools/"
+          npm ci --prefix "$WORK/tools" --no-audit --no-fund
+          "$WORK/tools/node_modules/.bin/claude" --version > "$WORK/agent-version"
+          cat "$WORK/agent-version"
+
+      # 5. The only step that holds the credential of the agent. The result is
+      # written to a file and never printed.
+      - name: Run the agent
+        id: agent
+        if: steps.install.outcome == 'success'
+        timeout-minutes: ${{ fromJSON(inputs.agent_minutes) }}
+        working-directory: project
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          DISABLE_AUTOUPDATER: "1"
+        run: |
+          if ! printf '%s' "$MODEL" | grep -Eqx 'claude-[a-z0-9.-]{1,60}'; then
+            echo "::error::the model name is refused"
+            exit 1
+          fi
+          if ! printf '%s' "$TURNS" | grep -Eqx '[1-9][0-9]{0,3}'; then
+            echo "::error::the turn limit is refused"
+            exit 1
+          fi
+          : > "$WORK/agent-began"
+          set +e
+          "$WORK/tools/node_modules/.bin/claude" -p --restricted --permission-prompts none \
+            --output-format json --model "$MODEL" --max-turns "$TURNS" \
+            --tools "Read,Edit,Write,Glob,Grep" --allowedTools "Read,Edit,Write,Glob,Grep" \
+            --strict-mcp-config < "$WORK/instruction.txt" > "$WORK/result.json" 2> "$WORK/agent-stderr.txt"
+          echo "$?" > "$WORK/agent-exit"
+          exit 0
+
+      # 6. Only the paths of the phase, as a patch against the draft commit, scanned for secrets.
+      - name: Make the package
+        id: package
+        if: always() && steps.agent.outcome == 'success'
+        run: >
+          python trusted/.factory/agent/draft_job.py package --project project --git-dir "$WORK/project.git"
+          --work "$WORK" --gitleaks "$WORK/bin/gitleaks" --out "$WORK/package"
+
+      - name: Write the report
+        id: report
+        if: always()
+        env:
+          CHECK_OUTCOME: ${{ steps.check.outcome }}
+          AGENT_OUTCOME: ${{ steps.agent.outcome }}
+        run: python trusted/.factory/agent/draft_job.py report --work "$WORK" --out "$WORK/report"
+
+      - name: Upload the draft package
+        if: always() && steps.package.outputs.made == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: draft-package
+          path: |
+            ${{ runner.temp }}/draft/package/change.patch
+            ${{ runner.temp }}/draft/package/manifest.json
+          if-no-files-found: error
+
+      - name: Upload the report
+        if: always() && steps.report.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: draft-report
+          path: ${{ runner.temp }}/draft/report/draft-report.json
+          if-no-files-found: error
