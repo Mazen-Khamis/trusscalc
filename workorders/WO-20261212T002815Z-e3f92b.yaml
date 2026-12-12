@@ -1,0 +1,37 @@
+schema: factory/workorder/1
+id: WO-20261212T002815Z-e3f92b
+created: '2026-12-12T00:28:15Z'
+by: factory
+run: RUN-20261212T002815Z-e5fec3
+task: TASK-0005
+base_commit: 089fd3d2b2a2ef9169bcb8c209e1a35b807bdd67
+starts_from:
+  approval: APR-20261212T002718Z-49ea35
+  states:
+    frame: sha256:1178bccd93ac41335d763921a306d09f95908c374e94ed0d31ae9c9c5fcaf40a
+    requirement: sha256:0726784071e6db92886a64d43d89beee619cd5bac1bf0e0a1794eea6d5c9728f
+    task: sha256:1708b6c85946f8587178fe87a91208b22aa809a0947aa24bc36f75d7d64ce1ac
+    tests: sha256:9f2383a97e47f9b460d26c3349665ec3c952a2cd004dbea84f3f921f2ffe5ea0
+instruction: 'Add a fourth command to the package trusscalc in src/trusscalc/: trusscalc
+  members <file>. The file has the format of trusscalc forces (REQ-0001). Print exactly
+  two lines on standard output: "nodes: N" and then "members: M", where N is the number
+  of entries of "nodes" and M is the number of entries of "members", as plain decimal
+  integers, with a newline after each line and nothing else. An empty "nodes" or "members"
+  object counts as 0 (exit code 0). The command only counts: it does not check coordinates,
+  member ends or member length, needs no supports and no loads, and does not check
+  whether the truss is statically determinate. A file is refused with a message starting
+  with "error:" on standard error, nothing on standard output, and exit code 2, when
+  it cannot be read, is not valid JSON, has a top level that is not an object, has
+  no "nodes" or no "members" section, or has a "nodes" or "members" that is not an
+  object. Note that a missing section is an error here, unlike in trusscalc lengths.
+  The usage message names all four commands. trusscalc forces, trusscalc reactions
+  and trusscalc lengths must keep exactly their present behaviour and output. Use
+  only the Python standard library. Change no file outside src/trusscalc/.'
+allowed_paths:
+- src/trusscalc/
+limits:
+  time_minutes: 15
+  turns: 25
+adapter: claude-code
+model_requested: claude-sonnet-5-5
+credential: CRED-trusscalc-1
