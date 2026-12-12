@@ -158,6 +158,20 @@ def lengths(data):
     return result
 
 
+def count(data):
+    """Return (number of nodes, number of members); both sections required."""
+    if not isinstance(data, dict):
+        raise TrussError("top level must be a JSON object")
+    result = []
+    for key in ("nodes", "members"):
+        if key not in data:
+            raise TrussError('missing "%s" section' % key)
+        if not isinstance(data[key], dict):
+            raise TrussError('"%s" must be an object' % key)
+        result.append(len(data[key]))
+    return tuple(result)
+
+
 def _fmt(v):
     s = "{:.1f}".format(v)
     return "0.0" if s == "-0.0" else s
@@ -167,10 +181,10 @@ def main(argv=None):
     if argv is None:
         argv = sys.argv[1:]
     argv = list(argv)
-    if len(argv) != 2 or argv[0] not in ("forces", "reactions", "lengths"):
+    if len(argv) != 2 or argv[0] not in ("forces", "reactions", "lengths", "members"):
         print(
             "error: usage: trusscalc forces <file> | trusscalc reactions <file>"
-            " | trusscalc lengths <file>",
+            " | trusscalc lengths <file> | trusscalc members <file>",
             file=sys.stderr,
         )
         return 2
@@ -182,12 +196,16 @@ def main(argv=None):
             raise TrussError("cannot read %s: %s" % (argv[1], e))
         if argv[0] == "lengths":
             lens = lengths(data)
+        elif argv[0] == "members":
+            cnt = count(data)
         else:
             forces, reacts = solve_all(data)
     except TrussError as e:
         print("error: %s" % e, file=sys.stderr)
         return 2
-    if argv[0] == "lengths":
+    if argv[0] == "members":
+        out = "nodes: %d\nmembers: %d\n" % cnt
+    elif argv[0] == "lengths":
         out = "".join("%s %s\n" % (m, "{:.3f}".format(d)) for m, d in lens)
     elif argv[0] == "forces":
         out = "".join("%s %s\n" % (m, _fmt(f)) for m, f in forces)
