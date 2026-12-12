@@ -1,0 +1,12 @@
+schema: factory/requirement/1
+id: REQ-0004
+statement: For a truss file in the format of REQ-0001, the command trusscalc members <file> prints the number of nodes and the number of members.
+acceptance_criteria:
+  - The output is exactly two lines, "nodes: N" and then "members: M", with N and M plain decimal integers, one space after the colon, a newline after each line, and nothing else on standard output; the exit code is 0.
+  - N is the number of entries of "nodes" and M is the number of entries of "members" for a triangle (3 and 3), a right-angled truss (3 and 3), a Warren truss (5 and 7) and a truss that is not statically determinate (3 and 3).
+  - A file with an empty "nodes" object and an empty "members" object prints "nodes: 0" and "members: 0" and exits with code 0.
+  - A file that cannot be read is refused with exit code 2, nothing on standard output, and a message on standard error that starts with "error:".
+  - A file that is not valid JSON, whose top level is not an object, whose "nodes" or "members" is not an object, or that has no "nodes" section or no "members" section is refused in the same way (exit code 2, nothing on standard output, "error:" on standard error).
+  - "Assumption: The command only counts the entries; it does not check coordinates, member ends or member lengths, and it needs no supports and no loads, so a truss that is not statically determinate still gets its counts."
+  - "Assumption: The usage message names all four commands, forces, reactions, lengths and members."
+  - The commands trusscalc forces <file>, trusscalc reactions <file> and trusscalc lengths <file> keep the behaviour of REQ-0001, REQ-0002 and REQ-0003.
