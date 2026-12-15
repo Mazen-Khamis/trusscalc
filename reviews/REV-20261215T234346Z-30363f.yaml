@@ -1,0 +1,38 @@
+schema: factory/review/1
+id: REV-20261215T234346Z-30363f
+created: '2026-12-15T23:43:46Z'
+by: factory
+role: security-engineer
+role_run: RR-20261215T234338Z-e31270
+task: TASK-0007
+run: RUN-20261215T172853Z-8fe269
+head: 96346fe5578e086ea2f58c660df35d0d1aace842
+evidence: EV-20261215T173304Z-f2bccc
+findings:
+- severity: note
+  path: src/trusscalc/totals/__init__.py
+  text: No secrets, network access, subprocess, file I/O, eval/exec or dynamic imports.
+    The package uses only the standard library (math), adds no dependency, and the
+    dependency files are untouched. The attack surface is limited to the parsed-JSON
+    argument.
+- severity: note
+  path: src/trusscalc/totals/__init__.py
+  text: Input handling is defensive. The top level, the "nodes" and "members" sections,
+    the member shape and the node coordinates are type-checked before use. Bools are
+    rejected, non-finite values are rejected, and the final isfinite check catches
+    a sum that overflows to inf. Node ends are only looked up after an isinstance(str)
+    check, so unhashable ends cannot raise TypeError.
+- severity: note
+  path: src/trusscalc/totals/__init__.py
+  text: A JSON integer too large for a float (for example 1e400 written as an integer
+    literal, parsed as an int) makes math.isfinite(c) in _coords raise OverflowError
+    instead of the documented ValueError. A caller that only catches ValueError would
+    see an unexpected exception. This is a robustness gap rather than a security flaw.
+    Consider catching OverflowError there and raising ValueError.
+- severity: note
+  path: src/trusscalc/totals/__init__.py
+  text: Error messages interpolate member and node names taken from the input unescaped
+    and without a length limit. This is harmless for a library function. If a caller
+    later prints these messages to a terminal or embeds them in other output, it should
+    escape them or cap their length.
+verdict: ok
