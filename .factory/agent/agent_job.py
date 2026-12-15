@@ -36,7 +36,7 @@ import tempfile
 import urllib.error
 import urllib.request
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 import yaml
 
@@ -311,6 +311,8 @@ def order(args) -> int:
     write_json(work / "order.json", found)
     (work / "instruction.txt").write_bytes(found["instruction"].encode("utf-8"))
     output("base_commit", found["base_commit"])
+    # A correction attempt of a task of a plan starts from the head of the task branch it continues (RC-015, proposed).
+    output("checkout", found.get("continues", {}).get("commit") or found["base_commit"])
     output("model", found["model_requested"])
     print(f"work order {found['id']} read: task {found['task']}, access {found['credential']}, model {found['model_requested']}")
     return 0
@@ -403,15 +405,19 @@ def scan(gitleaks: str, patch: bytes) -> str | None:
 
 
 def make_package(project: Path, git_dir: Path, order_data: dict[str, Any], state: dict[str, Any], gitleaks: str,
-                 out: Path) -> dict[str, Any]:
-    """Make `change.patch` and `manifest.json` under `out` (adapter contract, 4.2, step 5). Returns what happened."""
+                 out: Path, problems_of: Callable[[list[str]], list[str]] = lambda files: []) -> dict[str, Any]:
+    """Make `change.patch` and `manifest.json` under `out` (adapter contract, 4.2, step 5). Returns what happened.
+
+    `problems_of` judges the changed files, after the scan and before anything is packaged: the drafting job checks
+    its draft with it. Its text goes into the report, so it names paths and problems, never content of the model.
+    """
     def none(reason: str, secret: bool = False) -> dict[str, Any]:
         return {"made": False, "reason": reason, "secret_found": secret}
 
     result = state["result"] or {}
     if state["exit_code"] != 0 or result.get("subtype") != "success" or result.get("is_error") is True:
         return none("the agent did not end with success")
-    base = order_data["base_commit"]
+    base = order_data.get("continues", {}).get("commit") or order_data["base_commit"]    # the commit the agent started from
     for path in order_data["allowed_paths"]:
         # A path of the allowlist that exists nowhere is not an error: the agent need not touch every one.
         there = (project / path).exists() or git(git_dir, project, "ls-files", "--", path).stdout.strip()
@@ -432,6 +438,9 @@ def make_package(project: Path, git_dir: Path, order_data: dict[str, Any], state
         return none("the secret scanner found a possible secret in the changes", secret=True)
     if found is not None:
         return none("the secret scanner could not be run; no package without a scan")
+    problems = problems_of(files)
+    if problems:
+        return none("; ".join(problems)[:ERROR_TEXT_LIMIT])
     digest = hashlib.sha256(patch).hexdigest()
     out.mkdir(parents=True, exist_ok=True)
     (out / "change.patch").write_bytes(patch)

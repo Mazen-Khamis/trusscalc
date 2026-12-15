@@ -135,11 +135,11 @@ jobs:
         if: steps.claim.outcome == 'success'
         run: python trusted/.factory/agent/agent_job.py order --records records --signers trusted/.factory/allowed_signers --work "$WORK"
 
-      - name: Check out the base commit of the work order
+      - name: Check out the commit the work order starts from
         if: steps.order.outcome == 'success'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ steps.order.outputs.base_commit }}
+          ref: ${{ steps.order.outputs.checkout }}
           path: project
           persist-credentials: false
 

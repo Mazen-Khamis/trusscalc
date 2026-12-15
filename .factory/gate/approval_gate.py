@@ -92,13 +92,30 @@ _ROLE_SUFFIX = {"@role-human": ROLE_HUMAN, "@role-factory": ROLE_FACTORY, "@role
 # kind of record -> the roles whose key may sign it (ADR-0013, point 3)
 ROLES_OF_KIND = {"approval": (ROLE_HUMAN, ROLE_SESSION), "rejection": (ROLE_HUMAN, ROLE_SESSION), "decision": (ROLE_HUMAN,),
                  "grant": (ROLE_HUMAN,), "session-end": (ROLE_SESSION,),
-                 "workorder": (ROLE_FACTORY,), "run": (ROLE_FACTORY,), "evidence": (ROLE_FACTORY,), "blocker": (ROLE_FACTORY,)}
+                 "workorder": (ROLE_FACTORY,), "run": (ROLE_FACTORY,), "evidence": (ROLE_FACTORY,), "blocker": (ROLE_FACTORY,),
+                 "plan-control": (ROLE_FACTORY,),                         # pause and resumption of a plan (RC-015, proposed)
+                 "role-run": (ROLE_FACTORY,), "review": (ROLE_FACTORY,)}  # a role holds no key (RC-016, ADR-0020, proposed)
 # The policy of the project for sessions (ADR-0013, point 1): a file of the default branch, signed as a file by a human
 # approver in this namespace. Every session stays within these bounds, whatever the policy says.
 POLICY_PATH = ".factory/policy.yaml"
 POLICY_SIGNATURE_PATH = ".factory/policy.yaml.sig"
 POLICY_NAMESPACE = "factory-policy"
 LONGEST_SESSION_HOURS, MOST_SESSION_APPROVALS = 4, 10
+SESSION_KINDS = ("change", "plan-change")                       # what a policy may let a session approve (RC-015, proposed)
+_PLAN = re.compile(r"^PLN-\d{8}T\d{6}Z-[0-9a-f]{6}$")
+# The criteria of grade 1 (FR-183, SR-052; RC-015, ADR-0019, proposed): an approval the core signs with the session key
+# names every one of them as checked. The gate checks the ones it can see again and refuses the approval alone otherwise.
+GRADE_CRITERIA = ("evidence_passed_for_head", "plan_approval_covers_task", "within_allowed_paths", "within_budget",
+                  "no_dependency", "no_acceptance_test", "no_workflow_file", "nothing_under_factory", "no_state_file",
+                  "no_blocking_finding")
+# The reviewing roles the factory runs (RC-016, ADR-0020, point 4, proposed): a grade 1 approval needs a review `ok` of each
+# one the plan's team names, for exactly the head, before the approval. The catalog (factory.roles) marks the same ones built.
+REVIEWING_ROLES = ("reviewer", "security-engineer")
+DEPENDENCY_FILES = ("pyproject.toml", "setup.py", "setup.cfg", "poetry.lock", "uv.lock", "Pipfile", "Pipfile.lock",
+                    "package.json", "package-lock.json", "yarn.lock", "pnpm-lock.yaml", "Cargo.toml", "Cargo.lock", "go.mod", "go.sum",
+                    ".gitmodules")
+TEST_SETUP_FILES = ("conftest.py", "pytest.ini", "tox.ini", "noxfile.py", ".gitattributes")   # they change how the acceptance tests run
+STATE_FOLDERS = ("plans/", "tasks/", "requirements/")           # what a plan task may never change: limits, budgets, requirements
 _TASK = re.compile(r"^TASK-\d{4}$")
 
 _COMMIT = re.compile(r"[0-9a-f]{40}")
@@ -113,6 +130,9 @@ _PATHS = (
     ("decision", re.compile(rf"^decisions/(DEC-{_ID})\.yaml$")),
     ("grant", re.compile(rf"^sessions/(SES-{_ID})\.yaml$")),
     ("session-end", re.compile(rf"^sessions/ends/(END-{_ID})\.yaml$")),
+    ("plan-control", re.compile(rf"^plan-controls/(PLC-{_ID})\.yaml$")),
+    ("role-run", re.compile(rf"^role-runs/(RR-{_ID})\.yaml$")),
+    ("review", re.compile(rf"^reviews/(REV-{_ID})\.yaml$")),
 )
 _EVIDENCE_PATH = re.compile(rf"^evidence/(EV-{_ID})/evidence\.yaml$")
 _GOOD_SIGNATURE = re.compile(r'^Good "git" signature for (\S+) with \S+ key \S+\s*$', re.MULTILINE)
@@ -428,6 +448,144 @@ def _cover_problem(kind: str, record_path: str, data: dict[str, Any]) -> str | N
     return None
 
 
+# ------------------------------------------------ the grade of a change (RC-015, proposed)
+
+def _under(path: str, folders) -> bool:
+    return any(path == folder.rstrip("/") or path.startswith(folder if folder.endswith("/") else folder + "/") for folder in folders)
+
+
+def path_criteria(changed: list[str], allowed_paths: list[str], acceptance_paths: list[str]) -> dict[str, str | None]:
+    """The criteria of grade 1 on the changed paths of a pull request: criterion -> None if it holds, else why not (FR-183).
+
+    Fail closed: a dependency file is one of DEPENDENCY_FILES or a `requirements*`,
+    `constraints*` list, anywhere in the tree; an acceptance test is one the task
+    names, anything under `tests/acceptance/`, or a file that changes how tests
+    run (TEST_SETUP_FILES, anywhere); nothing under `.github/` (workflows and the
+    actions they use), `.factory/`, `plans/`, `tasks/` or `requirements/` is ever
+    a routine change.
+    """
+    def names(paths):
+        return ", ".join(sorted(paths)[:5]) + (" and more" if len(paths) > 5 else "")
+
+    def base(path):
+        return path.rsplit("/", 1)[-1]
+
+    outside = [p for p in changed if not _under(p, allowed_paths)]
+    dependency = [p for p in changed if base(p) in DEPENDENCY_FILES
+                  or (base(p).startswith(("requirements", "constraints")) and p.endswith((".txt", ".in")))]
+    tests = [p for p in changed if p in acceptance_paths or _under(p, ["tests/acceptance/"]) or base(p) in TEST_SETUP_FILES]
+    workflows = [p for p in changed if _under(p, [".github/"])]
+    factory = [p for p in changed if _under(p, [".factory/"])]
+    states = [p for p in changed if _under(p, STATE_FOLDERS)]
+    return {
+        "within_allowed_paths": (f"{len(outside)} changed path(s) outside the allowed paths {', '.join(allowed_paths)}: {names(outside)}"
+                                 if outside else None) if changed else "the pull request changes nothing",
+        "no_dependency": f"a dependency file changes: {names(dependency)}" if dependency else None,
+        "no_acceptance_test": f"an acceptance test or a file the tests run with changes: {names(tests)}" if tests else None,
+        "no_workflow_file": f"a file under .github/ changes: {names(workflows)}" if workflows else None,
+        "nothing_under_factory": f"a file under .factory/ changes: {names(factory)}" if factory else None,
+        "no_state_file": f"a file of the approved states changes: {names(states)}" if states else None,
+    }
+
+
+def _state_at(trusted_dir, commit: str, paths: list[str]) -> str:
+    """The state identifier of files at a commit, as the core computes it (DR-005): mode, path and blob of each, hashed."""
+    entries = []
+    for path in paths:
+        listed = _git(trusted_dir, "ls-tree", "-z", commit, "--", path)
+        found = [i for i in listed.stdout.split(b"\0") if i and i.split(b"\t", 1)[1].decode("utf-8") == path]
+        if listed.returncode != 0 or len(found) != 1:
+            raise RuleError(f"{path} is not a file at {commit}")
+        mode, kind, blob = found[0].split(b"\t", 1)[0].decode("ascii").split(" ")
+        entries.append((mode, path, blob))
+    rows = sorted(entries, key=lambda e: e[1].encode("utf-8"))
+    return "sha256:" + hashlib.sha256("".join(f"{m}\t{p}\t{b}\n" for m, p, b in rows).encode("utf-8")).hexdigest()
+
+
+def _grade_problems(approval: Entry, records: list[Entry], by_id: dict[str, Entry], trusted_dir, default_head: str,
+                    policy: dict | None, gh, pull_request: int) -> list[str]:
+    """Why an approval of grade 1 does not count (SR-052, proposed); empty if every condition the gate can see holds.
+
+    The core signed it with the session key under a plan: the plan approval
+    must lie before it, signed by a human, and cover the task at its current
+    states; the policy must allow `plan-change` for the plan and the grant
+    must name it; the changed paths of the pull request must stay within the
+    allowed paths of the task and touch nothing a routine change may not.
+    """
+    data = approval.data
+    problems = []
+    if role_of(approval.signer) != ROLE_SESSION:
+        return ["a grade is given by the core with a session key only; a human approves without a grade"]
+    if data.get("grade") != 1 or set(data.get("criteria") or ()) != set(GRADE_CRITERIA):
+        problems.append("a graded approval has grade 1 and names every criterion of grade 1 as checked")
+    plan_id = data.get("plan")
+    grant = next(r for r in records if r.kind == "grant" and r.id == data["session"])
+    if policy is not None:
+        session = policy["session"]
+        if "plan-change" not in session["approves"]:
+            problems.append("the policy does not allow a session to approve a change under a plan")
+        elif session.get("plans") != "all" and plan_id not in (session.get("plans") or []):
+            problems.append(f"the policy does not allow a session to approve changes under the plan {plan_id}")
+    if plan_id not in grant.data.get("plans", []):
+        problems.append(f"the grant {grant.id} does not name the plan {plan_id}")
+    evidence = by_id.get(data["covers"][0].get("evidence"))
+    order = by_id.get(evidence.data["work_order"]) if evidence is not None and evidence.kind == "evidence" else None
+    if order is None or order.kind != "workorder":
+        return problems + ["the evidence and the work order of the change are not on the records branch"]
+    task = order.data["task"]
+    approved = by_id.get(order.data["starts_from"]["approval"])
+    if approved is None or approved.kind != "approval" or approved.data.get("plan") != plan_id or role_of(approved.signer) != ROLE_HUMAN:
+        problems.append(f"the approval of states {order.data['starts_from']['approval']} of the work order is not the approval "
+                        f"of the plan {plan_id} by a human")
+    elif records.index(approved) >= records.index(approval):
+        problems.append(f"the approval of the plan {approved.id} does not lie before the approval on the records branch")
+    else:
+        problems += _cover_gaps(approved, trusted_dir, default_head, task)
+    try:
+        task_file = _yaml_at(Path(trusted_dir), default_head, f"tasks/{task}.yaml")
+        plan_file = _yaml_at(Path(trusted_dir), default_head, f"plans/{plan_id}.yaml")
+        changed = gh.pull_request_files(pull_request)
+    except (RuleError, GitHubError, yaml.YAMLError) as exc:
+        return problems + [f"the task, the plan or the changed paths of the pull request cannot be read: {exc}"]
+    problems += _review_gaps(approval, records, evidence.data["implementation_commit"], plan_file.get("team") or [])
+    acceptance = list(task_file.get("acceptance_tests", [])) + list(task_file.get("test_support", []))
+    for criterion, problem in path_criteria(changed, task_file["allowed_paths"], acceptance).items():
+        if problem:
+            problems.append(f"{criterion}: {problem}")
+    return problems
+
+
+def _review_gaps(approval: Entry, records: list[Entry], head: str, team: list) -> list[str]:
+    """Why the reviews the team requires for the head do not lie before the approval, or request changes (ADR-0020, point 4)."""
+    problems = []
+    before = records[:records.index(approval)]
+    for role in (entry.get("role") for entry in team if entry.get("role") in REVIEWING_ROLES):
+        reviews = [r for r in before if r.kind == "review" and r.data.get("role") == role and r.data.get("head") == head]
+        if not reviews:
+            problems.append(f"no_blocking_finding: no review of the role {role} for the head {head} lies before the approval")
+        elif reviews[-1].data.get("verdict") != "ok":
+            problems.append(f"no_blocking_finding: the review {reviews[-1].id} of the role {role} requests changes for the head {head}")
+    return problems
+
+
+def _cover_gaps(approved: Entry, trusted_dir, default_head: str, task: str) -> list[str]:
+    """Why the approval of the plan does not cover the task at its current states on the default branch."""
+    try:
+        task_file = _yaml_at(Path(trusted_dir), default_head, f"tasks/{task}.yaml")
+        current = {"requirement": _state_at(trusted_dir, default_head, [f"requirements/{task_file['requirement']}.yaml"]),
+                   "task": _state_at(trusted_dir, default_head, [f"tasks/{task}.yaml"]),
+                   "tests": _state_at(trusted_dir, default_head, [*task_file["acceptance_tests"], *task_file.get("test_support", [])])}
+    except (RuleError, yaml.YAMLError, KeyError, TypeError) as exc:
+        return [f"the states of {task} cannot be read at the head of the default branch: {exc}"]
+    refs = {"requirement": task_file["requirement"], "task": task, "tests": task}
+    gaps = []
+    for kind, state in current.items():
+        covered = [c for c in approved.data["covers"] if c.get("kind") == kind and c.get("ref") == refs[kind]]
+        if len(covered) != 1 or covered[0].get("state") != state:
+            gaps.append(f"the approval of the plan {approved.id} does not cover the {kind} of {task} in its current state")
+    return gaps
+
+
 # -------------------------------------------------- verification on GitHub
 
 def run_name(pull_request: int, head: str) -> str:
@@ -554,6 +712,9 @@ def check_merge(records_dir: Path | str, trusted_dir: Path | str, head: str, all
     for approval in approvals:
         try:
             problems = _session_problems(approval, records, trusted_dir, default_head, allowed_signers, approvers, now)
+            if "grade" in approval.data or "plan" in approval.data:           # signed by the core under a plan (SR-052, proposed)
+                policy = _policy(trusted_dir, default_head, allowed_signers, approvers)[1]
+                problems += _grade_problems(approval, records, by_id, trusted_dir, default_head, policy, gh, pull_request)
             more, evidence = _approval_problems(approval, by_id, records_dir, head, default_head, pull_request,
                                                 repository, attempts, gh, stored_attestation)
             problems += more
@@ -656,9 +817,11 @@ def _policy(trusted_dir, default_head: str, allowed_signers: Path, approvers: tu
     session = data.get("session") if isinstance(data, dict) else None
     if data.get("schema") != "factory/policy/1" or not isinstance(session, dict):
         return f"{POLICY_PATH} is not a policy of the form factory/policy/1", None
-    approves, tasks = session.get("approves"), session.get("tasks")
-    well_formed = (isinstance(approves, list) and approves and all(a == "change" for a in approves)
+    approves, tasks, plans = session.get("approves"), session.get("tasks"), session.get("plans")
+    well_formed = (isinstance(approves, list) and approves and all(a in SESSION_KINDS for a in approves)
                    and (tasks == "all" or (isinstance(tasks, list) and tasks and all(isinstance(t, str) and _TASK.match(t) for t in tasks)))
+                   and (plans is None or plans == "all" or (isinstance(plans, list) and plans and all(isinstance(p, str) and _PLAN.match(p) for p in plans)))
+                   and ("plan-change" not in approves or plans is not None)
                    and type(session.get("max_hours")) is int and 1 <= session["max_hours"] <= LONGEST_SESSION_HOURS
                    and type(session.get("max_approvals")) is int and 1 <= session["max_approvals"] <= MOST_SESSION_APPROVALS)
     if not well_formed:
@@ -732,7 +895,9 @@ def _approval_problems(approval: Entry, by_id: dict[str, Entry], records_dir, he
         ("repository_id", result["repository_id"], repository_id, "the identifier of this repository"),
         ("pull_request", result["pull_request"], pull_request, "this pull request"),
         ("task", result["task"], stated["task"], "the task of the evidence record"),
-        ("run_ref", result["run_ref"], stated["agent_run"], "the run of the evidence record"),
+        # a correction attempt of a task of a plan continues the branch of the first run (RC-015, proposed)
+        ("run_ref", result["run_ref"], order.data.get("continues", {}).get("branch", f"x/x/{stated['agent_run']}").rsplit("/", 1)[1],
+         "the run of the task branch of the evidence record"),
         ("run.id", str(result["run"]["id"]), str(stated["verification"]["run"]["id"]), "the verification run of the evidence record"),
     ]:
         if found != expected:
@@ -1203,6 +1368,13 @@ class GhCommand:
     def run_attempt(self, run_id: int, attempt: int) -> dict[str, Any]:
         return json.loads(self._run("api", "-H", "Accept: application/vnd.github+json",
                                     f"repos/{self.repo}/actions/runs/{int(run_id)}/attempts/{int(attempt)}"))
+
+    def pull_request_files(self, pull_request: int) -> list[str]:
+        """The paths a pull request changes, a renamed file under both of its names (SR-052, proposed)."""
+        pages = json.loads(self._run("api", "--paginate", "--slurp", "--method", "GET", "-H", "Accept: application/vnd.github+json",
+                                     f"repos/{self.repo}/pulls/{int(pull_request)}/files", "-F", "per_page=100"))
+        files = [entry for page in pages for entry in page]
+        return sorted({name for entry in files for name in (entry.get("filename"), entry.get("previous_filename")) if name})
 
     def result_file(self, run_id: int) -> bytes | None:
         """`result.json` of the artifact `result` of a run of `verify-trusted`, or None if the run left none."""

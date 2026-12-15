@@ -164,6 +164,23 @@ def read_junit(path):
     return counts
 
 
+def failed_test_names(path, most=50):
+    """The tests that failed or errored, as `classname::name`, at most `most`; [] if the report cannot be read (RC-015)."""
+    try:
+        root = ElementTree.parse(path).getroot()
+    except (OSError, ElementTree.ParseError):
+        return []
+    names = []
+    for case in root.iter("testcase"):
+        if case.find("failure") is None and case.find("error") is None:
+            continue
+        name = "::".join(part for part in (case.get("classname", ""), case.get("name", "")) if part)
+        name = "".join(ch for ch in name if 0x21 <= ord(ch) <= 0x7E or ch == " ").strip()[:200]
+        if name and name not in names:
+            names.append(name)
+    return names[:most]
+
+
 def decide(scan_outcome, tests_outcome, pytest_exit, counts):
     """`passed`, `failed` or `not executable` (github-and-ci.md, 4.2, steps 4 to 6).
 
@@ -209,6 +226,9 @@ def command_result(args):
                         "python": ".".join(str(part) for part in sys.version_info[:3])},
         "tests": counts or {"total": 0, "failed": 0, "errors": 0, "skipped": 0},
     }
+    names = failed_test_names(work / "junit.xml")
+    if names:
+        data["failed_tests"] = names                      # what a correction attempt of a plan is told (RC-015, proposed)
     Path(args.output).write_bytes((json.dumps(data, indent=2) + "\n").encode("utf-8"))
     output = os.environ.get("GITHUB_OUTPUT")
     if output:

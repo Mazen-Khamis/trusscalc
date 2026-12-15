@@ -38,6 +38,10 @@ on:
         description: The model of the drafting agent
         required: true
         type: string
+      plan:
+        description: The identifier reserved for a plan, if the intent needs more than one task (PLN-…; RC-015, proposed)
+        required: true
+        type: string
       turns:
         description: The turn limit of this phase
         required: true
@@ -69,6 +73,7 @@ jobs:
       DRAFT_COMMIT: ${{ inputs.draft_commit }}
       PHASE: ${{ inputs.phase }}
       REQUIREMENT: ${{ inputs.requirement }}
+      PLAN: ${{ inputs.plan }}
       MODEL: ${{ inputs.model }}
       TURNS: ${{ inputs.turns }}
       AGENT_MINUTES: ${{ inputs.agent_minutes }}
