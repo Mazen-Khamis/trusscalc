@@ -1,0 +1,45 @@
+schema: factory/role-run/1
+id: RR-20261215T174135Z-29ebfa
+created: '2026-12-15T17:41:44Z'
+by: factory
+role: security-engineer
+plan: PLN-20261215T171654Z-dabe19
+task: TASK-0007
+run: RUN-20261215T172853Z-8fe269
+head: 96346fe5578e086ea2f58c660df35d0d1aace842
+adapter: anthropic
+provider: anthropic
+credential: FACTORY_SECURITY_ENGINEER_KEY
+model_requested: claude-opus-5-5
+model_reported: claude-opus-5-5
+inputs:
+- kind: task
+  ref: TASK-0007
+  state: sha256:2514d8f91ab8d129a70053e39a1dfdc38795fe23327776733457aae2b998a7cd
+- kind: tests
+  ref: TASK-0007
+  state: sha256:0a2b6e30bb683f3fbd75030d06a83f2cda99bf389b737942abf90ef2a8007c8d
+- kind: diff
+  ref: 7de946f1db3aef5793e1d07efcb57f6381e2ff7a..96346fe5578e086ea2f58c660df35d0d1aace842
+  state: sha256:1f99654b9f69d0ddb5e2c8ef40fa05f8f8ebb01b8ef44035ebe6c8e350b5d98d
+- kind: evidence
+  ref: EV-20261215T173304Z-f2bccc
+  state: sha256:b9bd2b6729293505fbbeb856a8bc90e999bec41c444b035217e63e113647a158
+- kind: dependency_files
+  ref: 96346fe5578e086ea2f58c660df35d0d1aace842
+  state: sha256:39bc1e69a76d9f4690189cdf29d875ee9a7717a93236cacaee195c699546eb5c
+outputs:
+- REV-20261215T174144Z-9e9db8
+usage:
+  billing: api
+  source: the messages API of anthropic
+  models: not reported
+  tokens:
+    input: 6938
+    output: 833
+  estimated_cost_usd: not reported
+  billed_cost_usd: null
+  turns: 1
+started: '2026-12-15T17:41:35Z'
+ended: '2026-12-15T17:41:44Z'
+outcome: completed
