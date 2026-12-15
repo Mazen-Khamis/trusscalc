@@ -1,0 +1,34 @@
+schema: factory/workorder/1
+id: WO-20261215T172853Z-89d856
+created: '2026-12-15T17:28:53Z'
+by: factory
+run: RUN-20261215T172853Z-8fe269
+task: TASK-0007
+base_commit: 7de946f1db3aef5793e1d07efcb57f6381e2ff7a
+starts_from:
+  approval: APR-20261215T172558Z-e3fd1a
+  states:
+    frame: sha256:1178bccd93ac41335d763921a306d09f95908c374e94ed0d31ae9c9c5fcaf40a
+    requirement: sha256:ce02ae1fbc227564454c80bcb39aab5ba6ba5b06e427df27762e515a52faad9c
+    task: sha256:0064a347991946bf53ba56c2d3623939829cf1afe5f8a300949e7880246e3044
+    tests: sha256:aaf85c8fe96315b10271e62e19791c11ebaea3ef68b4ba78c4e56b5cde47f8db
+instruction: Add a new package trusscalc.totals in src/trusscalc/totals/ (with an
+  __init__.py that exports the function) with one function total_length(data). The
+  argument is the parsed JSON of a truss file in the format of trusscalc forces (REQ-0001).
+  Return the sum of the lengths of all members, each length being the distance between
+  the two nodes of the member, as round(sum, 3) of the unrounded sum, a float. A member
+  that names an unknown node (an end that is not a string or not a key of "nodes")
+  is skipped. No members, or a missing "members" or "nodes" section, gives 0.0. Raise
+  ValueError with a short message when the top level is not an object, when "nodes"
+  or "members" is not an object, when a member is not a list of two items, or when
+  a node used by a member does not have exactly two finite numbers as coordinates.
+  Do not import from trusscalc.cli and do not change it. Use only the Python standard
+  library. Change no file outside src/trusscalc/totals/.
+allowed_paths:
+- src/trusscalc/totals/
+limits:
+  time_minutes: 15
+  turns: 25
+adapter: claude-code
+model_requested: claude-sonnet-5-5
+credential: CRED-trusscalc-1
