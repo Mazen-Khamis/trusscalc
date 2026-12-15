@@ -1,0 +1,47 @@
+schema: factory/role-run/1
+id: RR-20261215T234306Z-dbbe19
+created: '2026-12-15T23:43:13Z'
+by: factory
+role: security-engineer
+plan: PLN-20261215T171654Z-dabe19
+task: TASK-0006
+run: RUN-20261215T172813Z-45cf48
+head: 311a5a54b807707df24f8212f67fb295277a4676
+adapter: anthropic
+provider: anthropic
+credential: FACTORY_SECURITY_ENGINEER_KEY
+model_requested: claude-opus-5-5
+model_reported: claude-opus-5-5
+inputs:
+- kind: task
+  ref: TASK-0006
+  state: sha256:b0a7858306d49bf0675c27f0fb5e4ee0efdb092ba8a6ff3550a98f3e57a57f1c
+- kind: tests
+  ref: TASK-0006
+  state: sha256:2e9968dcaa0f9aea81876e42ca8b8fffbfdf8a02969523c85a58befbae7e8edc
+- kind: diff
+  ref: 7de946f1db3aef5793e1d07efcb57f6381e2ff7a..311a5a54b807707df24f8212f67fb295277a4676
+  state: sha256:d84f0218bb5d327df9676e10a40f0bf0495f41944264a00b4e0cf0527ccfe857
+- kind: evidence
+  ref: EV-20261215T173227Z-82d96c
+  state: sha256:96eee6c35992341b1fbfb69159cde8e8aecbf49b1f6d60aedbc5a8e8558d239c
+- kind: dependency_files
+  ref: 311a5a54b807707df24f8212f67fb295277a4676
+  state: sha256:39bc1e69a76d9f4690189cdf29d875ee9a7717a93236cacaee195c699546eb5c
+outputs: []
+usage:
+  billing: api
+  source: the messages API of anthropic
+  models:
+    claude-opus-5-5: &id001
+      input: 6232
+      output: 749
+  tokens: *id001
+  estimated_cost_usd: 0.039908
+  billed_cost_usd: null
+  turns: 1
+started: '2026-12-15T23:43:06Z'
+ended: '2026-12-15T23:43:13Z'
+outcome: failed
+reason: 'the review does not conform to its format: findings/3/path: does not match
+  any of the allowed forms'
