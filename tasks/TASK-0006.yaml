@@ -1,0 +1,17 @@
+schema: factory/task/1
+id: TASK-0006
+requirement: REQ-0005
+acceptance_tests: [tests/acceptance/test_checks.py]
+test_support: [tests/acceptance/data/triangle.json, tests/acceptance/data/right_angle.json, tests/acceptance/data/warren.json, tests/acceptance/data/undefined_node.json]
+allowed_paths: [src/trusscalc/checks/]
+instruction: >-
+  Add a new package trusscalc.checks in src/trusscalc/checks/ (with an __init__.py that exports the function) with
+  one function refused_members(data). The argument is the parsed JSON of a truss file in the format of trusscalc
+  forces (REQ-0001). Return a list, sorted in ascending order, with the names of the members that name a node the
+  file does not define: a member is listed once when at least one of its two ends is not a key of "nodes"; an end
+  that is not a string counts as undefined. Coordinates are not checked. A missing "nodes" or "members" section
+  counts as empty. Raise ValueError with a short message when the top level is not an object, when "nodes" or
+  "members" is not an object, or when a member is not a list of two items. Do not import from trusscalc.cli and do
+  not change it. Use only the Python standard library. Change no file outside src/trusscalc/checks/.
+limits: {time_minutes: 15, turns: 25, runs: 3}
+model: claude-sonnet-5-5

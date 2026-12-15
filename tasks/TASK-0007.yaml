@@ -1,0 +1,18 @@
+schema: factory/task/1
+id: TASK-0007
+requirement: REQ-0005
+acceptance_tests: [tests/acceptance/test_totals.py]
+test_support: []
+allowed_paths: [src/trusscalc/totals/]
+instruction: >-
+  Add a new package trusscalc.totals in src/trusscalc/totals/ (with an __init__.py that exports the function) with
+  one function total_length(data). The argument is the parsed JSON of a truss file in the format of trusscalc
+  forces (REQ-0001). Return the sum of the lengths of all members, each length being the distance between the two
+  nodes of the member, as round(sum, 3) of the unrounded sum, a float. A member that names an unknown node (an end
+  that is not a string or not a key of "nodes") is skipped. No members, or a missing "members" or "nodes" section,
+  gives 0.0. Raise ValueError with a short message when the top level is not an object, when "nodes" or "members"
+  is not an object, when a member is not a list of two items, or when a node used by a member does not have exactly
+  two finite numbers as coordinates. Do not import from trusscalc.cli and do not change it. Use only the Python
+  standard library. Change no file outside src/trusscalc/totals/.
+limits: {time_minutes: 15, turns: 25, runs: 3}
+model: claude-sonnet-5-5
