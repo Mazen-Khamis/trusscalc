@@ -1,0 +1,13 @@
+schema: factory/blocker/1
+id: BLK-20261215T235858Z-675472
+created: '2026-12-15T23:58:58Z'
+by: factory
+reason:
+  code: verification_not_executable
+  text: The verification run reported that the tests could not be executed.
+affects:
+  task: TASK-0008
+  run: RUN-20261215T235535Z-e7594c
+event:
+  kind: verification_not_executable
+  ref: pull request 16
