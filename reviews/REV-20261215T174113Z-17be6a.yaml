@@ -1,0 +1,34 @@
+schema: factory/review/1
+id: REV-20261215T174113Z-17be6a
+created: '2026-12-15T17:41:13Z'
+by: factory
+role: reviewer
+role_run: RR-20261215T174102Z-c75974
+task: TASK-0007
+run: RUN-20261215T172853Z-8fe269
+head: 96346fe5578e086ea2f58c660df35d0d1aace842
+evidence: EV-20261215T173304Z-f2bccc
+findings:
+- severity: note
+  path: src/trusscalc/totals/__init__.py
+  text: The change meets the task. The package exports total_length and uses only
+    the standard library (math). It does not touch trusscalc.cli and stays inside
+    src/trusscalc/totals/. Member shapes are checked before any node lookup. A member
+    with a non-string or unknown end is skipped. Only nodes used by members are checked
+    for coordinates, and bool values are rejected as coordinates. The unrounded sum
+    is rounded once with round(total, 3), and missing sections default to empty objects,
+    giving 0.0. The evidence shows the trusted verification run passed.
+- severity: note
+  path: src/trusscalc/totals/__init__.py
+  text: An integer coordinate too large for a float (for example 10**400, which json.loads
+    can produce) makes math.isfinite raise OverflowError instead of ValueError. The
+    task does not cover this edge case. A later change could catch OverflowError in
+    _coords and raise ValueError, so that every bad coordinate gives the documented
+    error.
+- severity: note
+  path: src/trusscalc/totals/__init__.py
+  text: The final check that raises ValueError when the total is not finite (overflow
+    of very large but finite coordinates) is not in the task's list of errors. It
+    is a reasonable defensive choice, but it is extra behaviour that the requirement
+    does not document.
+verdict: ok
