@@ -1,0 +1,31 @@
+schema: factory/review/1
+id: REV-20261215T235253Z-f43d92
+created: '2026-12-15T23:52:53Z'
+by: factory
+role: security-engineer
+role_run: RR-20261215T235246Z-9711c3
+task: TASK-0006
+run: RUN-20261215T234744Z-0dfcb6
+head: 1496d2b922a532688c67102cafe3fe629e4fddd1
+evidence: EV-20261215T235105Z-92b830
+findings:
+- severity: note
+  path: src/trusscalc/checks/__init__.py
+  text: No security-relevant surface in this change. It is a pure function over already-parsed
+    data, with no file, network, subprocess, eval or deserialization, and it uses
+    only the standard library. The diff touches only src/trusscalc/checks/, does not
+    import trusscalc.cli, and leaves the dependency files unchanged.
+- severity: note
+  path: src/trusscalc/checks/__init__.py
+  text: Input handling is sound. The top-level object, the sections and each member's
+    shape are validated before use. The membership test `e not in nodes` is guarded
+    by `isinstance(e, str)` with short-circuit evaluation, so an unhashable end such
+    as a list or dict cannot raise TypeError. Such ends are reported as undefined
+    instead.
+- severity: note
+  path: src/trusscalc/checks/__init__.py
+  text: The ValueError message for a malformed member includes the member name taken
+    from the input file, unbounded and unescaped. If a caller prints this to a terminal
+    or log, a crafted file could inject control characters or a very long string.
+    Consider truncating it or using %r when the message is surfaced.
+verdict: ok
