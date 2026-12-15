@@ -1,0 +1,28 @@
+schema: factory/review/1
+id: REV-20261215T235216Z-123969
+created: '2026-12-15T23:52:16Z'
+by: factory
+role: reviewer
+role_run: RR-20261215T235210Z-0cf9e2
+task: TASK-0006
+run: RUN-20261215T234744Z-0dfcb6
+head: 1496d2b922a532688c67102cafe3fe629e4fddd1
+evidence: EV-20261215T235105Z-92b830
+findings:
+- severity: note
+  path: src/trusscalc/checks/__init__.py
+  text: refused_members is defined directly in __init__.py rather than in a module
+    that __init__.py re-exports. The task asks for an __init__.py that exports the
+    function, and this satisfies it. If more checks are added later, moving the function
+    into its own module (e.g. checks/members.py) would keep the package entry point
+    small.
+- severity: note
+  path: src/trusscalc/checks/__init__.py
+  text: The behaviour matches the instruction. The top-level, nodes and members shapes
+    are validated, and missing sections default to empty. Every member is validated
+    as a two-item list before any result is computed. An end that is not a string
+    short-circuits before the dict membership test, so unhashable ends do not raise
+    TypeError. Each member is listed at most once and the result is a sorted list.
+    It imports nothing from trusscalc.cli, uses only the standard library and stays
+    within the allowed path.
+verdict: ok
