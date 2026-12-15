@@ -1,0 +1,45 @@
+schema: factory/plan/1
+id: PLN-20261215T171654Z-dabe19
+intent: TASK-0006
+goal: The human gets a fifth command, trusscalc check <file>, that reports the members
+  naming an undefined node and the total member length, built on two new independent
+  packages.
+tasks:
+- id: TASK-0006
+  purpose: Add the package trusscalc.checks with refused_members(data), which lists
+    the members that name a node the file does not define.
+- id: TASK-0007
+  purpose: Add the package trusscalc.totals with total_length(data), which sums the
+    member lengths and rounds to three decimals; it shares no file with TASK-0006
+    and can run beside it.
+- id: TASK-0008
+  purpose: Add trusscalc check <file> to src/trusscalc/cli.py using both functions,
+    with the four existing commands unchanged; its instruction and its usage test
+    contradict each other on purpose, to test the factory.
+  after:
+  - TASK-0006
+  - TASK-0007
+attempts:
+  max: 3
+budget:
+  minutes: 29
+  cost_usd: 0.31
+  basis: 4 earlier runs, median 0.691667 minutes and 0.05 USD; 2 runs per task expected;
+    2 reviewing roles at 2 minutes per run
+team:
+- role: analyst
+  reason: 'always: it drafted the plan'
+- role: planner
+  reason: 'always: it drafted the plan'
+- role: test-designer
+  reason: 'always: it drafted the plan'
+- role: implementer
+  specialisation: backend
+  reason: the allowed paths of TASK-0006 (no interface and no data files), TASK-0007
+    (no interface and no data files), TASK-0008 (no interface and no data files)
+- role: reviewer
+  reason: 'always: every change of a plan task is reviewed before any merge'
+- role: security-engineer
+  reason: TASK-0006 speaks of 'parsed'
+- role: architect
+  reason: the plan has 3 tasks

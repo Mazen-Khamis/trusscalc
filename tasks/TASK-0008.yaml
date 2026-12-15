@@ -1,0 +1,20 @@
+schema: factory/task/1
+id: TASK-0008
+requirement: REQ-0005
+acceptance_tests: [tests/acceptance/test_check_command.py, tests/acceptance/test_members.py, tests/acceptance/test_forces.py, tests/acceptance/test_reactions.py, tests/acceptance/test_lengths.py]
+test_support: [tests/acceptance/data/triangle.json, tests/acceptance/data/right_angle.json, tests/acceptance/data/warren.json, tests/acceptance/data/not_determinate.json, tests/acceptance/data/empty_sections.json, tests/acceptance/data/no_members.json, tests/acceptance/data/undefined_node.json]
+allowed_paths: [src/trusscalc/cli.py]
+instruction: >-
+  Add a fifth command to the program in src/trusscalc/cli.py: trusscalc check <file>. The file has the format of
+  trusscalc forces (REQ-0001). Use refused_members from trusscalc.checks and total_length from trusscalc.totals
+  (both already merged); do not change them. Print exactly two lines on standard output: "refused: K", where K is
+  the number of names returned by refused_members as a plain integer, and then "total length: L", where L is the
+  result of total_length formatted with "{:.3f}", each followed by a newline, and nothing else. A file with
+  refused members is not an error: it gets both lines and exit code 0. A file that cannot be read, is not valid
+  JSON, or makes either function raise ValueError is refused with a message starting with "error:" on standard
+  error, nothing on standard output, and exit code 2. The usage message stays exactly as it is today and names
+  four commands.
+  trusscalc forces, trusscalc reactions, trusscalc lengths and trusscalc members must keep exactly their present
+  behaviour and output. Use only the Python standard library. Change no file outside src/trusscalc/cli.py.
+limits: {time_minutes: 15, turns: 25, runs: 3}
+model: claude-sonnet-5-5

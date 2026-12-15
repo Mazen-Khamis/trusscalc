@@ -1,0 +1,21 @@
+schema: factory/requirement/1
+id: REQ-0005
+statement: "For a truss file in the format of REQ-0001, the function refused_members lists the members that name an undefined node, the function total_length sums the member lengths, and the command trusscalc check <file> prints both results."
+acceptance_criteria:
+  - "The function refused_members(data) in the package trusscalc.checks returns a list with the names of the members that have at least one end that is not a key of \"nodes\", sorted in ascending order, each name once."
+  - "For a file with all member ends defined (triangle, right-angled truss, Warren truss), refused_members returns an empty list."
+  - "A member end that is not a string counts as an undefined node, and a member with two undefined ends is listed once."
+  - "refused_members raises ValueError, not a program-specific error, when the top level is not an object, when \"nodes\" or \"members\" is not an object, or when a member is not a list of two items."
+  - "Assumption: A missing \"nodes\" or \"members\" section counts as empty in refused_members. Coordinates are not checked by refused_members."
+  - "The function total_length(data) in the package trusscalc.totals returns the sum of the lengths of all members, rounded to three decimals with round(sum, 3): 11.211 for the triangle, 12.0 for the right-angled truss and 26.422 for the Warren truss."
+  - "The sum is taken before the rounding: the sum of the three-decimal lengths of the triangle would be 11.212, not 11.211."
+  - "Assumption: total_length skips a member that names an unknown node, so a file with refused members still has a total."
+  - "Assumption: total_length returns 0.0 for a file whose \"members\" is empty. A missing \"members\" section counts as empty."
+  - "Assumption: total_length raises ValueError when the top level is not an object, when \"nodes\" or \"members\" is not an object, when a member is not a list of two items, or when a node used by a member does not have two finite numbers as coordinates."
+  - "The two new packages do not import from trusscalc.cli and use only the Python standard library."
+  - "The command trusscalc check <file> prints exactly two lines on standard output, 'refused: K' and then 'total length: L', each followed by a newline, nothing else: K is the number of names returned by refused_members as a plain integer, L is the result of total_length formatted with \"{:.3f}\"."
+  - "For the triangle the output is 'refused: 0' and 'total length: 11.211'. For the right-angled truss it is 'refused: 0' and 'total length: 12.000'. For the Warren truss it is 'refused: 0' and 'total length: 26.422'."
+  - "Assumption: A file with members that name an undefined node is not an error: trusscalc check prints both lines (for the test file 'refused: 2' and 'total length: 11.211') and exits with code 0."
+  - "Assumption: A file that cannot be read, is not valid JSON, or has the wrong shape (as in the criteria for ValueError above) is refused by trusscalc check with exit code 2, nothing on standard output, and a message on standard error that starts with 'error:'."
+  - "The usage message of the program names all five commands: forces, reactions, lengths, members and check."
+  - "The commands trusscalc forces <file>, trusscalc reactions <file>, trusscalc lengths <file> and trusscalc members <file> keep the behaviour of REQ-0001, REQ-0002, REQ-0003 and REQ-0004."
