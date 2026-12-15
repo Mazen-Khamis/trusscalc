@@ -1,7 +1,8 @@
 schema: factory/policy/1
 project: trusscalc
 session:
-  approves: [change]
+  approves: [change, plan-change]
   tasks: all
+  plans: all
   max_hours: 4
   max_approvals: 10
