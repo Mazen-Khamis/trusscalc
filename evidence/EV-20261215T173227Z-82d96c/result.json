@@ -1,0 +1,25 @@
+{
+  "schema": "factory/result/1",
+  "repository_id": 1476789631,
+  "run": {
+    "id": 49603418308,
+    "attempt": 1
+  },
+  "task": "TASK-0006",
+  "run_ref": "RUN-20261215T172813Z-45cf48",
+  "pull_request": 13,
+  "implementation_commit": "311a5a54b807707df24f8212f67fb295277a4676",
+  "definition_commit": "7de946f1db3aef5793e1d07efcb57f6381e2ff7a",
+  "test_state": "sha256:c20249abc12c52a551d5a18a4671c208aa43775e3a6150be2950665b60614657",
+  "result": "passed",
+  "environment": {
+    "runner": "ubuntu-24.04",
+    "python": "3.12.16"
+  },
+  "tests": {
+    "total": 21,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0
+  }
+}
