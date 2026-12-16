@@ -118,7 +118,10 @@ jobs:
           python -m pip install --quiet ./candidate
           cd candidate
           set +e
-          xargs -0 -a "$WORK/acceptance-tests" python -m pytest -p no:cacheprovider --junitxml="$WORK/junit.xml"
+          # pytest is called directly so that pytest-exit holds its own code: through xargs a failing run (1) became 123,
+          # which make_result.py reads as "not executable" (the live acceptance of 16 Dec 2026)
+          mapfile -d '' -t tests < "$WORK/acceptance-tests"
+          python -m pytest -p no:cacheprovider --junitxml="$WORK/junit.xml" "${tests[@]}"
           echo "$?" > "$WORK/pytest-exit"
 
       # 6. Written whatever the scan and the tests did, once the test state is known.
