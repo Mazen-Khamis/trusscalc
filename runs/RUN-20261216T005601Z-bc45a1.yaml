@@ -1,0 +1,60 @@
+schema: factory/run/1
+id: RUN-20261216T005601Z-bc45a1
+created: '2026-12-16T00:57:28Z'
+by: factory
+work_order: WO-20261216T005601Z-f6ba3c
+started: '2026-12-16T00:56:33Z'
+ended: '2026-12-16T00:57:17Z'
+attempt: 2
+after: RUN-20261216T005055Z-1f78b2
+outcome: failed
+reason:
+  code: package_rejected
+  text: 'The change package was rejected: the run produced no package'
+provenance:
+  adapter:
+    name: claude-code
+    version: '1'
+  agent:
+    name: Claude Code
+    version: 2.1.330
+  provider: anthropic
+  credential: CRED-trusscalc-1
+  credential_expires_at: not reported
+  model_requested: claude-sonnet-5-5
+  model_reported: claude-sonnet-5-5
+  parameters:
+    max_turns: 25
+    allowed_tools:
+    - Read
+    - Edit
+    - Write
+    - Glob
+    - Grep
+    restricted: true
+    permission_prompts: none
+  usage:
+    billing: subscription
+    source: reported by Claude Code in the job
+    models:
+      claude-sonnet-5-5:
+        input: 4
+        output: 977
+        cache_creation: 5516
+        cache_read: 10301
+    tokens:
+      input: 4
+      output: 977
+      cache_creation: 5516
+      cache_read: 10301
+    estimated_cost_usd: 0.0328721
+    billed_cost_usd: null
+    turns: 3
+  report: ok
+  terminal_reason: completed
+  session: 5d85b716-fb54-4945-a3d9-4642e67b8a49
+  platform_run:
+    id: '49688139402'
+    url: https://github.com/Mazen-Khamis/trusscalc/actions/runs/49688139402
+package: none
+implementation_commit: none
