@@ -22,8 +22,8 @@ tasks:
 attempts:
   max: 3
 budget:
-  minutes: 29
-  cost_usd: 0.31
+  minutes: 120
+  cost_usd: 1.50
   basis: 4 earlier runs, median 0.691667 minutes and 0.05 USD; 2 runs per task expected;
     2 reviewing roles at 2 minutes per run
 team:
