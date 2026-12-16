@@ -1,0 +1,7 @@
+schema: factory/decision/1
+id: DEC-20261216T004040Z-0e679a
+created: '2026-12-16T00:40:40Z'
+by: owner@role-human
+blocker: BLK-20261215T235858Z-675472
+decision: retry
+reason: 'verify-trusted fixed: pytest ran through xargs, exit 1 became 123 (#117)'
