@@ -1,0 +1,13 @@
+schema: factory/blocker/1
+id: BLK-20261216T005740Z-e14e7b
+created: '2026-12-16T00:57:40Z'
+by: factory
+reason:
+  code: package_rejected
+  text: 'The change package was rejected: the run produced no package'
+affects:
+  task: TASK-0008
+  run: RUN-20261216T005601Z-bc45a1
+event:
+  kind: run_ended
+  ref: RUN-20261216T005601Z-bc45a1
