@@ -1,0 +1,33 @@
+schema: factory/approval/1
+id: APR-20261216T004827Z-137c8e
+created: '2026-12-16T00:48:27Z'
+by: owner@role-human
+plan: PLN-20261215T171654Z-dabe19
+covers:
+- kind: frame
+  ref: trusscalc
+  state: sha256:1178bccd93ac41335d763921a306d09f95908c374e94ed0d31ae9c9c5fcaf40a
+- kind: plan
+  ref: PLN-20261215T171654Z-dabe19
+  state: sha256:88a65ed1ebde1e9cece5b825f089ee28482f28a06f85702424deded827250a61
+- kind: requirement
+  ref: REQ-0005
+  state: sha256:ce02ae1fbc227564454c80bcb39aab5ba6ba5b06e427df27762e515a52faad9c
+- kind: task
+  ref: TASK-0006
+  state: sha256:b349887cd59e26e9e9417862bdd552b8699118f2b3d2b8cf3ec7f99957081794
+- kind: tests
+  ref: TASK-0006
+  state: sha256:c20249abc12c52a551d5a18a4671c208aa43775e3a6150be2950665b60614657
+- kind: task
+  ref: TASK-0007
+  state: sha256:0064a347991946bf53ba56c2d3623939829cf1afe5f8a300949e7880246e3044
+- kind: tests
+  ref: TASK-0007
+  state: sha256:aaf85c8fe96315b10271e62e19791c11ebaea3ef68b4ba78c4e56b5cde47f8db
+- kind: task
+  ref: TASK-0008
+  state: sha256:a02e2e9e0cc828791ca90cd1a157bfb1202e10a4fb3fd7266680e282de1def45
+- kind: tests
+  ref: TASK-0008
+  state: sha256:10675f1aea5baf0c70f35068b7de866eb2cc2e10707bfcbddd6bdfe3295d6ef9
