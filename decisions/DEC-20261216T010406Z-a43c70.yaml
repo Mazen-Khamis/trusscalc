@@ -1,0 +1,8 @@
+schema: factory/decision/1
+id: DEC-20261216T010406Z-a43c70
+created: '2026-12-16T01:04:06Z'
+by: owner@role-human
+blocker: BLK-20261216T005740Z-e14e7b
+decision: retry
+reason: 'owner decision: the test is right, the instruction now names five commands
+  (#19)'
