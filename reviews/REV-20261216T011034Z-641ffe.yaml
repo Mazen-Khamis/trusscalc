@@ -1,0 +1,29 @@
+schema: factory/review/1
+id: REV-20261216T011034Z-641ffe
+created: '2026-12-16T01:10:41Z'
+by: factory
+role: reviewer
+role_run: RR-20261216T011034Z-0c3bbf
+task: TASK-0008
+run: RUN-20261216T010524Z-3e6f0b
+head: 506833cb643d444022e0c2c0684600060f5d4d2e
+evidence: EV-20261216T010919Z-80b2eb
+findings:
+- severity: note
+  path: src/trusscalc/cli.py
+  text: The check branch catches only ValueError from refused_members and total_length,
+    as the task asks. Any other exception from those functions, such as TypeError
+    on an unexpected shape, would end in a traceback and not the 'error:' message.
+    The passing evidence includes the wrong-shape cases, so the merged functions appear
+    to raise ValueError as documented.
+- severity: note
+  path: src/trusscalc/cli.py
+  text: The check branch writes 'raise TrussError(str(e))' without 'from e', so the
+    exception chain is implicit. This matches the existing style of the file and does
+    not change the output.
+- severity: note
+  path: src/trusscalc/cli.py
+  text: The existing commands are unchanged. Only the dispatch tuple and the usage
+    string are extended, with check appended after the four present commands, and
+    the forces, reactions, lengths and members paths are untouched.
+verdict: ok
