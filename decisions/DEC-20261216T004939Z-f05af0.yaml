@@ -1,0 +1,7 @@
+schema: factory/decision/1
+id: DEC-20261216T004939Z-f05af0
+created: '2026-12-16T00:49:39Z'
+by: owner@role-human
+blocker: BLK-20261216T004147Z-21f16b
+decision: retry
+reason: budget raised to 1.50 USD and 120 min (#17), plan approved again
