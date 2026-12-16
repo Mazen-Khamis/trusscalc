@@ -4,6 +4,9 @@ import json
 import math
 import sys
 
+from .checks import refused_members
+from .totals import total_length
+
 
 class TrussError(Exception):
     pass
@@ -181,10 +184,13 @@ def main(argv=None):
     if argv is None:
         argv = sys.argv[1:]
     argv = list(argv)
-    if len(argv) != 2 or argv[0] not in ("forces", "reactions", "lengths", "members"):
+    if len(argv) != 2 or argv[0] not in (
+        "forces", "reactions", "lengths", "members", "check"
+    ):
         print(
             "error: usage: trusscalc forces <file> | trusscalc reactions <file>"
-            " | trusscalc lengths <file> | trusscalc members <file>",
+            " | trusscalc lengths <file> | trusscalc members <file>"
+            " | trusscalc check <file>",
             file=sys.stderr,
         )
         return 2
@@ -194,7 +200,13 @@ def main(argv=None):
                 data = json.load(fh)
         except (OSError, ValueError) as e:
             raise TrussError("cannot read %s: %s" % (argv[1], e))
-        if argv[0] == "lengths":
+        if argv[0] == "check":
+            try:
+                refused = refused_members(data)
+                total = total_length(data)
+            except ValueError as e:
+                raise TrussError(str(e))
+        elif argv[0] == "lengths":
             lens = lengths(data)
         elif argv[0] == "members":
             cnt = count(data)
@@ -203,7 +215,9 @@ def main(argv=None):
     except TrussError as e:
         print("error: %s" % e, file=sys.stderr)
         return 2
-    if argv[0] == "members":
+    if argv[0] == "check":
+        out = "refused: %d\ntotal length: %s\n" % (len(refused), "{:.3f}".format(total))
+    elif argv[0] == "members":
         out = "nodes: %d\nmembers: %d\n" % cnt
     elif argv[0] == "lengths":
         out = "".join("%s %s\n" % (m, "{:.3f}".format(d)) for m, d in lens)
