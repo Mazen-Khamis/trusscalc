@@ -1,0 +1,28 @@
+schema: factory/approval/1
+id: APR-20261216T011225Z-f2a0dc
+created: '2026-12-16T01:12:25Z'
+by: SES-20261215T234135Z-25d6c4@role-session
+covers:
+- kind: change
+  ref: TASK-0008
+  commit: 506833cb643d444022e0c2c0684600060f5d4d2e
+  evidence: EV-20261216T010919Z-80b2eb
+session: SES-20261215T234135Z-25d6c4
+policy: sha256:95d61581a7493aebd3bf6620c84811f136411f87310d0b839960feb7da52b106
+plan: PLN-20261215T171654Z-dabe19
+grade: 1
+criteria:
+  evidence_passed_for_head: the evidence EV-20261216T010919Z-80b2eb passed for exactly
+    the head 506833cb643d444022e0c2c0684600060f5d4d2e
+  plan_approval_covers_task: the approval APR-20261216T010253Z-7e75ff of the plan
+    PLN-20261215T171654Z-dabe19 covers TASK-0008 at its current states
+  within_allowed_paths: 1 changed path(s), all within src/trusscalc/cli.py
+  within_budget: 6.1 of 120 minutes and 0.61 USD of 1.50 USD used
+  no_dependency: no dependency file changes
+  no_acceptance_test: no acceptance test and no file the tests run with changes
+  no_workflow_file: nothing under .github/ changes
+  nothing_under_factory: nothing under .factory/ changes
+  no_state_file: nothing under plans/, tasks/ or requirements/ changes
+  no_blocking_finding: the review REV-20261216T011034Z-641ffe of the Reviewer is ok
+    with 3 finding(s); the review REV-20261216T011122Z-dd3a6b of the Security Engineer
+    is ok with 3 finding(s)
