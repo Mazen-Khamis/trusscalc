@@ -1,0 +1,16 @@
+schema: factory/blocker/1
+id: BLK-20261216T004147Z-21f16b
+created: '2026-12-16T00:41:47Z'
+by: factory
+reason:
+  code: budget_exceeded
+  text: 'the runs of the plan PLN-20261215T171654Z-dabe19 have cost 0.36 USD; its
+    budget is 0.31 USD. The plan is paused: nothing of it starts or merges until this
+    blocker is decided. Raise the budget in plans/PLN-20261215T171654Z-dabe19.yaml
+    and approve the plan again, or abandon.'
+affects:
+  task: TASK-0008
+  run: none
+event:
+  kind: budget_exceeded
+  ref: PLN-20261215T171654Z-dabe19
