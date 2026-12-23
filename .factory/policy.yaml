@@ -1,8 +1,10 @@
 schema: factory/policy/1
 project: trusscalc
 session:
-  approves: [change, plan-change]
+  approves: [change, plan-change, states, plan, decision, plan-control]
   tasks: all
   plans: all
-  max_hours: 4
-  max_approvals: 10
+  projects: [Mazen-Khamis/trusscalc]
+  budget_per_plan_usd: 5
+  max_hours: 12
+  max_approvals: 30
