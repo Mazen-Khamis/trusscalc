@@ -50,6 +50,18 @@ name by its hash, given before `valid_until` of the grant, within its count and
 without an end record; an approval must also be checked before `valid_until`,
 a rejection stands once given (RC-005, O-8 as the human corrected it on 6 Dec
 2026). Such a record fails alone; the branch stays valid.
+
+Sessions at the start of the server (ADR-0022, decisions b and d; RC-018): a
+policy that names `projects` may also let a session sign the approval of a
+task's states, the approval of a plan and the decision on a blocker. Every
+policy allows at most twelve hours and fifty approvals, four hours and ten
+approvals where it sets no bound (RC-020). Each counts only if the policy lists its kind, the project and,
+for a plan, the plan and a budget per plan the plan stays within; like a
+rejection it must be given before `valid_until` and before any end record, and
+it then stands. A plan control the core writes in a session names it and counts
+toward its count (RC-019). The owner commit of a draft may carry the signature
+of a session key instead of the owner's (ADR-0009, point 2, as added to by
+ADR-0022, decision 1); `check_owner_change` then reads the records branch.
 """
 
 from __future__ import annotations
@@ -90,7 +102,8 @@ EVIDENCE_FILES = ("bundle.jsonl", "evidence.yaml", "result.json", "trusted_root.
 ROLE_HUMAN, ROLE_FACTORY, ROLE_SESSION = "human", "factory", "session"
 _ROLE_SUFFIX = {"@role-human": ROLE_HUMAN, "@role-factory": ROLE_FACTORY, "@role-session": ROLE_SESSION}
 # kind of record -> the roles whose key may sign it (ADR-0013, point 3)
-ROLES_OF_KIND = {"approval": (ROLE_HUMAN, ROLE_SESSION), "rejection": (ROLE_HUMAN, ROLE_SESSION), "decision": (ROLE_HUMAN,),
+ROLES_OF_KIND = {"approval": (ROLE_HUMAN, ROLE_SESSION), "rejection": (ROLE_HUMAN, ROLE_SESSION),
+                 "decision": (ROLE_HUMAN, ROLE_SESSION),                    # a session decision counts under ADR-0022 only
                  "grant": (ROLE_HUMAN,), "session-end": (ROLE_SESSION,),
                  "workorder": (ROLE_FACTORY,), "run": (ROLE_FACTORY,), "evidence": (ROLE_FACTORY,), "blocker": (ROLE_FACTORY,),
                  "plan-control": (ROLE_FACTORY,),                         # pause and resumption of a plan (RC-015, proposed)
@@ -100,8 +113,19 @@ ROLES_OF_KIND = {"approval": (ROLE_HUMAN, ROLE_SESSION), "rejection": (ROLE_HUMA
 POLICY_PATH = ".factory/policy.yaml"
 POLICY_SIGNATURE_PATH = ".factory/policy.yaml.sig"
 POLICY_NAMESPACE = "factory-policy"
-LONGEST_SESSION_HOURS, MOST_SESSION_APPROVALS = 4, 10
+# The bounds of a policy, and what it means without `max_hours` or `max_approvals` (FR-171 as reworded by RC-020).
+LONGEST_SESSION_HOURS, MOST_SESSION_APPROVALS = 12, 50
+DEFAULT_SESSION_HOURS, DEFAULT_SESSION_APPROVALS = 4, 10
 SESSION_KINDS = ("change", "plan-change")                       # what a policy may let a session approve (RC-015, proposed)
+# A policy that names `projects` is one of ADR-0022: it may list these kinds as well.
+SERVER_SESSION_KINDS = ("states", "plan", "decision", "plan-control")
+_PROJECT = re.compile(r"^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$")
+# What the owner commit of a draft adds (draft.approval_problems); a change signed in a session adds nothing else.
+DRAFT_FOLDERS = ("requirements/", "tasks/", "tests/acceptance/", "plans/", ".factory/intents/")
+# What a word of `approves` lets a session sign, and the kinds of record that count toward the count of a session.
+KIND_WORDS = {"change": "decide on a change", "states": "approve the states of a task", "plan": "approve a plan",
+              "decision": "decide on a blocker"}
+COUNTED_KINDS = ("approval", "rejection", "decision", "plan-control")
 _PLAN = re.compile(r"^PLN-\d{8}T\d{6}Z-[0-9a-f]{6}$")
 # The criteria of grade 1 (FR-183, SR-052; RC-015, ADR-0019, proposed): an approval the core signs with the session key
 # names every one of them as checked. The gate checks the ones it can see again and refuses the approval alone otherwise.
@@ -405,8 +429,6 @@ def _check_commit(records_dir: Path | str, commit: str, first: bool, signers_fil
 def _session_problem(kind: str, principal: str, data: dict[str, Any]) -> str | None:
     """Why a record signed with a session key is not one the key may sign, or None (ADR-0013, point 3)."""
     grant_id = principal.rsplit("@", 1)[0]
-    if kind == "approval" and data["covers"][0].get("kind") != "change":
-        return f"a session key approves changes only; {principal} cannot approve states"
     if data.get("session") != grant_id:
         return f"names the session {data.get('session')}, but the commit is signed with the key of {grant_id}"
     return None
@@ -507,7 +529,8 @@ def _grade_problems(approval: Entry, records: list[Entry], by_id: dict[str, Entr
     """Why an approval of grade 1 does not count (SR-052, proposed); empty if every condition the gate can see holds.
 
     The core signed it with the session key under a plan: the plan approval
-    must lie before it, signed by a human, and cover the task at its current
+    must lie before it, signed by a human or in a session where it counts
+    (checked by the caller, ADR-0022), and cover the task at its current
     states; the policy must allow `plan-change` for the plan and the grant
     must name it; the changed paths of the pull request must stay within the
     allowed paths of the task and touch nothing a routine change may not.
@@ -534,9 +557,9 @@ def _grade_problems(approval: Entry, records: list[Entry], by_id: dict[str, Entr
         return problems + ["the evidence and the work order of the change are not on the records branch"]
     task = order.data["task"]
     approved = by_id.get(order.data["starts_from"]["approval"])
-    if approved is None or approved.kind != "approval" or approved.data.get("plan") != plan_id or role_of(approved.signer) != ROLE_HUMAN:
+    if approved is None or approved.kind != "approval" or approved.data.get("plan") != plan_id:      # by a human or a session
         problems.append(f"the approval of states {order.data['starts_from']['approval']} of the work order is not the approval "
-                        f"of the plan {plan_id} by a human")
+                        f"of the plan {plan_id}")
     elif records.index(approved) >= records.index(approval):
         problems.append(f"the approval of the plan {approved.id} does not lie before the approval on the records branch")
     else:
@@ -669,7 +692,9 @@ def check_merge(records_dir: Path | str, trusted_dir: Path | str, head: str, all
     rejection signed by a session key counts only under the conditions of
     ADR-0013, point 4, at the UTC time `now` of this check; a rejection that
     fails them is ignored, one that holds them stands, as one of the human key
-    does. Never raises for a refusal: the reasons are returned.
+    does. The approval of states or of the plan the work order started from
+    counts, if a session signed it, only under the same conditions and those
+    of ADR-0022. Never raises for a refusal: the reasons are returned.
     """
     if not _COMMIT.fullmatch(head or ""):
         return Decision(False, (f"{head!r} is not a commit identifier",))
@@ -680,11 +705,21 @@ def check_merge(records_dir: Path | str, trusted_dir: Path | str, head: str, all
     except RuleError as exc:
         return Decision(False, (str(exc),))
 
+    project = None
+    if any(role_of(r.signer) == ROLE_SESSION for r in records):
+        try:
+            project = gh.repository()["full_name"]                 # the project a policy with `projects` must name (ADR-0022)
+        except GitHubError as exc:
+            return Decision(False, (f"GitHub could not be asked: {exc}",))
+
+    def in_session(record: Entry) -> list[str]:
+        return _session_problems(record, records, trusted_dir, default_head, allowed_signers, approvers, now, project)
+
     reasons: list[str] = []
     counting = []
     for rejection in (r for r in records if r.kind == "rejection" and r.data["covers"][0].get("commit") == head):
         try:
-            problems = _session_problems(rejection, records, trusted_dir, default_head, allowed_signers, approvers, now)
+            problems = in_session(rejection)
         except (KeyError, TypeError, IndexError, ValueError, AttributeError) as exc:
             problems = [f"a record it relies on does not have the expected form ({type(exc).__name__}: {exc})"]
         if problems:                                       # a rejection of a session outside its grant or its policy does not count
@@ -711,7 +746,11 @@ def check_merge(records_dir: Path | str, trusted_dir: Path | str, head: str, all
     by_id = {r.id: r for r in records}
     for approval in approvals:
         try:
-            problems = _session_problems(approval, records, trusted_dir, default_head, allowed_signers, approvers, now)
+            problems = in_session(approval)
+            started = _started_from(approval, by_id)                          # a session may have approved it (ADR-0022)
+            if started is not None:
+                problems += [f"the approval {started.id} the work order started from does not count: {problem}"
+                             for problem in in_session(started)]
             if "grade" in approval.data or "plan" in approval.data:           # signed by the core under a plan (SR-052, proposed)
                 policy = _policy(trusted_dir, default_head, allowed_signers, approvers)[1]
                 problems += _grade_problems(approval, records, by_id, trusted_dir, default_head, policy, gh, pull_request)
@@ -724,6 +763,14 @@ def check_merge(records_dir: Path | str, trusted_dir: Path | str, head: str, all
             return Decision(True, (), approval.id, evidence)
         reasons += [f"{approval.id}: {problem}" for problem in problems]
     return Decision(False, tuple(reasons))
+
+
+def _started_from(approval: Entry, by_id: dict[str, Entry]) -> Entry | None:
+    """The approval of states or of the plan the work order of the approved change started from, if the records name one."""
+    evidence = by_id.get(approval.data["covers"][0].get("evidence"))
+    order = by_id.get(evidence.data["work_order"]) if evidence is not None and evidence.kind == "evidence" else None
+    started = by_id.get(order.data["starts_from"]["approval"]) if order is not None and order.kind == "workorder" else None
+    return started if started is not None and started.kind == "approval" else None
 
 
 def _trusted_records(records_dir, records_ref, trusted_dir, trusted_ref, allowed_signers,
@@ -750,53 +797,114 @@ def _trusted_records(records_dir, records_ref, trusted_dir, trusted_ref, allowed
 
 
 def _session_problems(record: Entry, records: list[Entry], trusted_dir, default_head: str, allowed_signers: Path,
-                      approvers: tuple[str, ...], now: int) -> list[str]:
-    """Why an approval or a rejection signed by a session key does not count (ADR-0013, point 4); empty for one of a human.
+                      approvers: tuple[str, ...], now: int, project: str | None = None) -> list[str]:
+    """Why a record signed with a session key does not count (ADR-0013, point 4; ADR-0022, d); empty for one of a human.
 
     4.1 holds by construction: the signer `<grant id>@role-session` exists only
     through the line the grant of that identifier added, so the grant lies
     earlier on the branch, is signed by a human approver and names the key.
-    Both kinds count toward the count of the session. A rejection stands once
-    given: only its own committer time, not the time of the check, is held
-    against `valid_until`, and only an end record before it on the branch.
+    Every record that names the session counts toward its count, but its end.
+    Only an approval of a change must also be checked before `valid_until` and
+    without any end record; every other record stands once given: only its own
+    committer time is held against `valid_until`, and only an end record before
+    it on the branch. `project` is the repository, owner/name, that a policy
+    with `projects` must name.
     """
     if role_of(record.signer) != ROLE_SESSION:
         return []
-    approval = record
-    grant = next(r for r in records if r.kind == "grant" and r.id == approval.data["session"])
-    until = _time_of(grant.data["valid_until"])
-    problems: list[str] = []
+    grant = next(r for r in records if r.kind == "grant" and r.id == record.data["session"])
+    kind = _session_kind(record)
     problem, policy = _policy(trusted_dir, default_head, allowed_signers, approvers)            # 4.2 and 4.3
     if problem:
-        problems.append(problem)
+        problems = [problem]
     else:
-        if not (policy["hash"] == grant.data["policy"] == approval.data.get("policy")):
-            problems.append(f"the policy of the default branch is {policy['hash']}; the grant {grant.id} names "
-                            f"{grant.data['policy']} and the approval {approval.data.get('policy')}")
-        task = approval.data["covers"][0].get("ref")
-        if "change" not in policy["session"]["approves"]:
-            problems.append("the policy does not allow a session to decide on a change")
-        if policy["session"]["tasks"] != "all" and task not in policy["session"]["tasks"]:
-            problems.append(f"the policy does not allow a session to decide on {task}")
-        hours = (until - _time_of(grant.data["created"])) / 3600
-        if hours > min(policy["session"]["max_hours"], LONGEST_SESSION_HOURS) or \
-                grant.data["max_approvals"] > min(policy["session"]["max_approvals"], MOST_SESSION_APPROVALS):
-            problems.append(f"the grant {grant.id} exceeds the policy or the bounds of {LONGEST_SESSION_HOURS} hours "
-                            f"and {MOST_SESSION_APPROVALS} approvals")
-    if approval.time > until:                                                                        # 4.4
-        problems.append(f"the {approval.kind} was committed at {approval.time}, after the session {grant.id} ended "
+        problems = _grant_problems(kind, grant, policy, project, record.data.get("policy"))
+        problems += _scope_problems(record, kind, policy["session"], trusted_dir, default_head)
+    problems += _time_problems(record, grant, records, now, stands=not (record.kind == "approval" and kind == "change"))
+    counted = [r.id for r in records if r.kind in COUNTED_KINDS and r.data.get("session") == grant.id]  # 4.5
+    if counted.index(record.id) >= grant.data["max_approvals"]:
+        problems.append(f"the {record.kind} is number {counted.index(record.id) + 1} of the session {grant.id}, "
+                        f"which may give {grant.data['max_approvals']} (every record that names the session counts, but its end)")
+    return problems
+
+
+def _session_kind(record: Entry) -> str:
+    """The word of the policy's `approves` a record signed in a session needs (ADR-0013, point 3; ADR-0022, b)."""
+    if record.kind == "approval" and record.data["covers"][0].get("kind") != "change":
+        return "plan" if "plan" in record.data else "states"
+    return {"approval": "change", "rejection": "change"}.get(record.kind, record.kind)
+
+
+def _grant_problems(kind: str, grant: Entry, policy: dict, project: str | None, named: Any) -> list[str]:
+    """Why the policy and the grant do not let a session sign this kind in this project; `named` is the policy the record names."""
+    session, problems = policy["session"], []
+    if not policy["hash"] == grant.data["policy"] == named:
+        problems.append(f"the policy of the default branch is {policy['hash']}; the grant {grant.id} names "
+                        f"{grant.data['policy']} and the record {named}")
+    if kind not in session["approves"]:
+        problems.append(f"the policy does not allow a session to {KIND_WORDS[kind]}")
+    widened = "projects" in session
+    if widened and session["projects"] != "all" and project not in session["projects"]:
+        problems.append(f"the policy does not allow a session in the project {project or '(not known to this check)'}")
+    longest = session.get("max_hours", DEFAULT_SESSION_HOURS)
+    most = session.get("max_approvals", DEFAULT_SESSION_APPROVALS)
+    hours = (_time_of(grant.data["valid_until"]) - _time_of(grant.data["created"])) / 3600
+    if hours > longest or grant.data["max_approvals"] > most:
+        problems.append(f"the grant {grant.id} exceeds the policy or the bounds of {longest} hours and {most} approvals")
+    return problems
+
+
+def _scope_problems(record: Entry, kind: str, session: dict, trusted_dir, default_head: str) -> list[str]:
+    """Why the tasks or the plan of the record lie outside the policy, or the plan beyond its budget per plan (ADR-0022, b)."""
+    problems = []
+    tasks = session.get("tasks", "all")
+    if kind in ("change", "states") and tasks != "all":
+        named = [c.get("ref") for c in record.data["covers"] if c.get("kind") in ("change", "task")]
+        problems += [f"the policy does not allow a session to decide on {task}" for task in named if task not in tasks]
+    if kind == "plan":
+        plan_id, plans = record.data["plan"], session.get("plans")
+        if plans != "all" and plan_id not in (plans or []):
+            problems.append(f"the policy does not allow a session to approve the plan {plan_id}")
+        problem = _budget_problem(record, session.get("budget_per_plan_usd"), trusted_dir, default_head)
+        if problem:
+            problems.append(problem)
+    return problems
+
+
+def _budget_problem(approval: Entry, budget: Any, trusted_dir, default_head: str) -> str | None:
+    """Why the plan the approval covers is not within the budget per plan, as its file at the head of the default branch records it."""
+    plan_id = approval.data["plan"]
+    if budget is None:
+        return "the policy sets no budget per plan; a session approves no plan without one"
+    path = f"plans/{plan_id}.yaml"
+    try:
+        plan, state = _yaml_at(Path(trusted_dir), default_head, path), _state_at(trusted_dir, default_head, [path])
+    except RuleError as exc:
+        return f"the plan {plan_id} cannot be read at the head of the default branch: {exc}"
+    if [c.get("state") for c in approval.data["covers"] if c.get("kind") == "plan" and c.get("ref") == plan_id] != [state]:
+        return f"the approval does not cover the plan {plan_id} as it is at the head of the default branch"
+    cost = (plan.get("budget") or {}).get("cost_usd") if isinstance(plan, dict) else None
+    if type(cost) not in (int, float):
+        return f"the plan {plan_id} records no cost in its budget, so it cannot be held against the budget per plan"
+    if cost > budget:
+        return f"the plan {plan_id} has a budget of {cost} USD, more than the {budget} USD per plan the policy allows"
+    return None
+
+
+def _time_problems(record: Entry, grant: Entry, records: list[Entry], now: int, stands: bool) -> list[str]:
+    """Why the record lies outside the time of the session or after its end (ADR-0013, 4.4). `stands`: judged at its own time."""
+    until = _time_of(grant.data["valid_until"])
+    problems = []
+    if record.time > until:
+        problems.append(f"the {record.kind} was committed at {record.time}, after the session {grant.id} ended "
                         f"({grant.data['valid_until']})")
-    if approval.kind == "approval" and now >= until:
+    if not stands and now >= until:
         problems.append(f"the session {grant.id} was valid until {grant.data['valid_until']}, which has passed")
     ended = [r for r in records if r.kind == "session-end" and r.data.get("session") == grant.id]
-    if approval.kind == "rejection":
-        ended = [r for r in ended if records.index(r) < records.index(approval)]
+    if stands:
+        ended = [r for r in ended if records.index(r) < records.index(record)]
     if ended:
         problems.append(f"the session {grant.id} ended with {ended[0].id}")
-    given = [r.id for r in records if r.kind in ("approval", "rejection") and r.data.get("session") == grant.id]   # 4.5
-    if given.index(approval.id) >= grant.data["max_approvals"]:
-        problems.append(f"the {approval.kind} is number {given.index(approval.id) + 1} of the session {grant.id}, "
-                        f"which may give {grant.data['max_approvals']} (approvals and rejections count alike)")
     return problems
 
 
@@ -817,14 +925,7 @@ def _policy(trusted_dir, default_head: str, allowed_signers: Path, approvers: tu
     session = data.get("session") if isinstance(data, dict) else None
     if data.get("schema") != "factory/policy/1" or not isinstance(session, dict):
         return f"{POLICY_PATH} is not a policy of the form factory/policy/1", None
-    approves, tasks, plans = session.get("approves"), session.get("tasks"), session.get("plans")
-    well_formed = (isinstance(approves, list) and approves and all(a in SESSION_KINDS for a in approves)
-                   and (tasks == "all" or (isinstance(tasks, list) and tasks and all(isinstance(t, str) and _TASK.match(t) for t in tasks)))
-                   and (plans is None or plans == "all" or (isinstance(plans, list) and plans and all(isinstance(p, str) and _PLAN.match(p) for p in plans)))
-                   and ("plan-change" not in approves or plans is not None)
-                   and type(session.get("max_hours")) is int and 1 <= session["max_hours"] <= LONGEST_SESSION_HOURS
-                   and type(session.get("max_approvals")) is int and 1 <= session["max_approvals"] <= MOST_SESSION_APPROVALS)
-    if not well_formed:
+    if not _is_well_formed(session):
         return f"{POLICY_PATH} does not have the form factory/policy/1 asks for", None
     with tempfile.TemporaryDirectory(prefix="factory-policy-") as tmp:
         signature_file = Path(tmp) / "policy.sig"
@@ -837,6 +938,33 @@ def _policy(trusted_dir, default_head: str, allowed_signers: Path, approvers: tu
             if verified.returncode == 0:
                 return None, {"hash": "sha256:" + hashlib.sha256(content).hexdigest(), "session": session}
     return f"the signature of {POLICY_PATH} verifies for no human approver of the frame in the namespace {POLICY_NAMESPACE}", None
+
+
+def _is_well_formed(session: dict) -> bool:
+    """Whether the part `session` of a policy has its form: with `projects` the one of ADR-0022, without it the one before.
+
+    Either way at most twelve hours and fifty approvals; a field left out means four hours or ten approvals (RC-020).
+    """
+    widened = "projects" in session
+    approves, tasks, plans, budget = (session.get(name) for name in ("approves", "tasks", "plans", "budget_per_plan_usd"))
+    kinds = SESSION_KINDS + (SERVER_SESSION_KINDS if widened else ())
+
+    def listed(value, pattern) -> bool:
+        return value == "all" or (isinstance(value, list) and bool(value) and all(isinstance(v, str) and pattern.match(v) for v in value))
+
+    return bool(isinstance(approves, list) and approves and all(a in kinds for a in approves)
+                and (listed(tasks, _TASK) or (widened and tasks is None))
+                and (plans is None or listed(plans, _PLAN))
+                and (plans is not None or not {"plan-change", "plan", "plan-control"} & set(approves))
+                and (not widened or listed(session["projects"], _PROJECT))
+                and (budget is None or (widened and type(budget) in (int, float) and budget >= 0))
+                and _is_bounded(session, "max_hours", LONGEST_SESSION_HOURS)
+                and _is_bounded(session, "max_approvals", MOST_SESSION_APPROVALS))
+
+
+def _is_bounded(session: dict, field: str, most: int) -> bool:
+    """Whether the field is left out, or a whole number from 1 to `most` (FR-171, RC-020)."""
+    return field not in session or (type(session[field]) is int and 1 <= session[field] <= most)
 
 
 def _approval_problems(approval: Entry, by_id: dict[str, Entry], records_dir, head: str, default_head: str,
@@ -1111,7 +1239,8 @@ def _yaml_at(repo: Path, commit: str, path: str) -> Any:
         raise RuleError(f"{path} at {commit} is not valid YAML") from None
 
 
-def check_owner_change(repo_dir: Path | str, base: str, head: str, now: int | None = None) -> list[str]:
+def check_owner_change(repo_dir: Path | str, base: str, head: str, now: int | None = None, *,
+                       records_dir: Path | str | None = None, records_ref: str = "HEAD", project: str | None = None) -> list[str]:
     """Why the commits from `base` to `head` are not an owner change that may be merged; empty if they are.
 
     ADR-0009, decision points 2 and 3. `repo_dir` holds both commits; `base`
@@ -1124,6 +1253,14 @@ def check_owner_change(repo_dir: Path | str, base: str, head: str, now: int | No
     parent and a good signature of a key that the list of signers at `base`
     names for the owner's principal and that is valid at the time `now` of
     this check, whatever time the commit claims.
+
+    Point 2 as added to by ADR-0022, decision 1: with `records_dir`, a
+    repository that holds the records branch at `records_ref`, a commit may
+    instead carry a good signature of the session key of a grant on that
+    branch. It counts only if the policy at `base` lists `states` and
+    `project` (owner/name), the grant is within it, the commit was made while
+    the grant was valid, the grant is still valid and has no end record; and
+    the change must then only add the files of a draft (DRAFT_FOLDERS).
 
     Point 3: the change touches neither `.github/` nor a folder of the files
     the factory ships; it adds and changes regular files only; after it, the
@@ -1152,23 +1289,37 @@ def check_owner_change(repo_dir: Path | str, base: str, head: str, now: int | No
         if not valid:
             return [f"the list of signers of the default branch holds no key of {owner} that is valid at the time of "
                     f"this check ({now}); a retired key cannot authorise an owner change"]
-        problems = _signature_problems(repo, base, head, owner, valid)
+        sessions, unreadable = {}, None
+        if records_dir is not None:
+            approvers = tuple(frame.get("approvers") or ())
+            sessions, unreadable = _draft_sessions(repo, base, signers, approvers, records_dir, records_ref, project, now)
+        problems, by_session = _signature_problems(repo, base, head, owner, valid, sessions)
+        if problems and unreadable:
+            problems.append(unreadable)
+        for commit, principal in by_session:
+            problems += _draft_commit_problems(repo, commit, *sessions[principal])
+        if by_session:
+            problems += _draft_shape_problems(repo, base, head)
         problems += _content_problems(repo, base, head, owner, now)
     except RuleError as exc:
         return [str(exc)]
     return problems
 
 
-def _signature_problems(repo: Path, base: str, head: str, owner: str, valid: list[tuple[str, str]]) -> list[str]:
+def _signature_problems(repo: Path, base: str, head: str, owner: str, valid: list[tuple[str, str]],
+                        sessions: dict[str, tuple[Entry, list[str]]]) -> tuple[list[str], list[tuple[str, str]]]:
+    """Why a commit is not signed by the owner or a session; and the commits a session signed, with its principal."""
     listed = _git(repo, "rev-list", "--parents", f"{base}..{head}")
     if listed.returncode != 0 or not listed.stdout.strip():
         raise RuleError(f"the commits from {base} to {head} cannot be listed")
-    problems = []
+    problems, by_session = [], []
     with tempfile.TemporaryDirectory(prefix="factory-owner-") as tmp:
         # Only the keys of the owner that are valid now, without their time limits: the signature of a commit
         # is then judged at the time of this check, not at the time the commit claims (decision point 2).
+        # And the key of each grant of the records branch, if the caller gave it (ADR-0022, decision 1).
         file = Path(tmp) / "allowed_signers"
-        file.write_bytes("".join(f'{owner} namespaces="git" {key_type} {key}\n' for key_type, key in valid).encode("utf-8"))
+        file.write_bytes("".join(f'{owner} namespaces="git" {key_type} {key}\n' for key_type, key in valid).encode("utf-8")
+                         + b"".join(session_signer_line(grant) for grant, _ in sessions.values()))
         for line in _text(listed.stdout).splitlines():
             commit, *parents = line.split()
             if len(parents) != 1:
@@ -1178,10 +1329,54 @@ def _signature_problems(repo: Path, base: str, head: str, owner: str, valid: lis
                             "-c", "gpg.minTrustLevel=fully", "verify-commit", commit)
             output = _text(verified.stderr + b"\n" + verified.stdout)
             match = _GOOD_SIGNATURE.search(output)
-            if verified.returncode != 0 or not match or match.group(1) != owner:
+            if verified.returncode == 0 and match and match.group(1) in sessions:
+                by_session.append((commit, match.group(1)))
+            elif verified.returncode != 0 or not match or match.group(1) != owner:
                 problems.append(f"the commit {commit} has no good signature of a key of {owner} that is valid now: "
                                 f"{output.splitlines()[0] if output else 'the commit is not signed'}")
-    return problems
+    return problems, by_session
+
+
+def _draft_sessions(repo: Path, base: str, signers: bytes, approvers: tuple[str, ...], records_dir: Path | str, records_ref: str,
+                    project: str | None, now: int) -> tuple[dict[str, tuple[Entry, list[str]]], str | None]:
+    """Each grant of the records branch by its principal, with why it does not let its session sign the owner commit of a
+    draft now (ADR-0022, decision 1); or no grant and why the records branch cannot be read."""
+    with tempfile.TemporaryDirectory(prefix="factory-owner-") as tmp:
+        signers_file = Path(tmp) / "allowed_signers"
+        signers_file.write_bytes(signers)
+        try:
+            records = read_records(records_dir, records_ref, signers_file, approvers, now)
+        except RuleError as exc:
+            return {}, f"the records branch cannot be read, so no commit signed in a session can count: {exc}"
+        problem, policy = _policy(repo, base, signers_file, approvers)
+    sessions = {}
+    for grant in (r for r in records if r.kind == "grant"):
+        problems = [problem] if problem else _grant_problems("states", grant, policy, project, grant.data["policy"])
+        if now >= _time_of(grant.data["valid_until"]):
+            problems.append(f"the session {grant.id} was valid until {grant.data['valid_until']}, which has passed")
+        problems += [f"the session {grant.id} ended with {r.id}" for r in records
+                     if r.kind == "session-end" and r.data.get("session") == grant.id][:1]
+        sessions[f"{grant.id}@role-session"] = (grant, problems)
+    return sessions, None
+
+
+def _draft_commit_problems(repo: Path, commit: str, grant: Entry, problems: list[str]) -> list[str]:
+    """Why a commit signed in the session of `grant` does not count, with the problems of the grant itself."""
+    made = int(_text(_git(repo, "log", "-1", "--format=%ct", commit).stdout))
+    if not grant.time <= made <= _time_of(grant.data["valid_until"]):
+        problems = problems + [f"it was made at {made}, outside the time of the grant ({grant.time} to {grant.data['valid_until']})"]
+    return [f"the commit {commit} is signed in the session {grant.id} and does not count: {problem}" for problem in problems]
+
+
+def _draft_shape_problems(repo: Path, base: str, head: str) -> list[str]:
+    """Why a change signed in a session is not the owner commit of a draft: it may only add files under DRAFT_FOLDERS."""
+    raw = _git(repo, "diff-tree", "--no-renames", "-r", "-z", "--name-status", base, head)
+    if raw.returncode != 0:
+        raise RuleError(f"the changes from {base} to {head} cannot be read: {_text(raw.stderr)}")
+    fields = raw.stdout.decode("utf-8", errors="surrogateescape").split("\0")
+    return [f"the change {'adds' if status == 'A' else 'changes or removes'} {path}; a change signed in a session may only add "
+            f"the files of a draft, under {', '.join(DRAFT_FOLDERS)}"
+            for status, path in zip(fields[0::2], fields[1::2]) if status != "A" or not path.startswith(DRAFT_FOLDERS)]
 
 
 def _content_problems(repo: Path, base: str, head: str, owner: str, now: int) -> list[str]:
@@ -1249,7 +1444,7 @@ def owner_result(problems: list[str], scan_outcome: str, *, repository_id: int, 
 
 def check_owner_merge(candidate_dir: Path | str, trusted_dir: Path | str, head: str, gh, *, pull_request: int,
                       trusted_ref: str = "HEAD", now: int | None = None, wait_seconds: int = 0,
-                      sleep=time.sleep) -> Decision:
+                      sleep=time.sleep, records_dir: Path | str | None = None) -> Decision:
     """Whether the head of an owner branch may be merged (ADR-0009, decision point 5).
 
     `trusted_dir` holds the default branch at `trusted_ref`; `candidate_dir`
@@ -1260,7 +1455,9 @@ def check_owner_merge(candidate_dir: Path | str, trusted_dir: Path | str, head: 
 
     `gh` answers what `check_merge` asks and `result_file(run)`. With
     `wait_seconds`, the check waits that long for a run of `verify-trusted`
-    that has not ended: both jobs start with the same event.
+    that has not ended: both jobs start with the same event. With
+    `records_dir`, the owner commit of a draft may be signed in a session
+    (ADR-0022, decision 1), for the project `gh` names.
     """
     if not _COMMIT.fullmatch(head or ""):
         return Decision(False, (f"{head!r} is not a commit identifier",))
@@ -1268,7 +1465,11 @@ def check_owner_merge(candidate_dir: Path | str, trusted_dir: Path | str, head: 
     if resolved.returncode != 0:
         return Decision(False, (f"the default branch cannot be read at {trusted_ref}",))
     base = _text(resolved.stdout)
-    problems = check_owner_change(candidate_dir, base, head, now)
+    try:
+        project = gh.repository()["full_name"] if records_dir is not None else None
+    except GitHubError as exc:
+        return Decision(False, (f"GitHub could not be asked: {exc}",))
+    problems = check_owner_change(candidate_dir, base, head, now, records_dir=records_dir, project=project)
     if problems:
         return Decision(False, tuple(problems))
     try:
@@ -1425,7 +1626,9 @@ def _owner_verify(args, env) -> int:
     if at.returncode != 0 or _text(at.stdout) != base:
         problems = [f"the trusted checkout is not at the commit {base} of this run"]
     else:
-        problems = check_owner_change(candidate, base, head)
+        # The records branch lets the owner commit of a draft count with a session key (ADR-0022, decision 1);
+        # without a checkout of it, such a commit fails here.
+        problems = check_owner_change(candidate, base, head, records_dir=_absolute(args.records), project=env.get("GITHUB_REPOSITORY"))
     result = owner_result(problems, env.get("SCAN_OUTCOME", ""), base=base, head=head, **numbers)
     Path(args.owner_verify).write_bytes((json.dumps(result, indent=2) + "\n").encode("utf-8"))
     if env.get("GITHUB_OUTPUT"):
@@ -1464,7 +1667,8 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     if OWNER_BRANCH.fullmatch(env.get("HEAD_REF", "")):
         # The name grants nothing: it only chooses the rule. The rule asks for the owner's signatures.
-        decision = check_owner_merge(args.candidate, trusted, head, gh, pull_request=number, wait_seconds=OWNER_WAIT)
+        decision = check_owner_merge(args.candidate, trusted, head, gh, pull_request=number, wait_seconds=OWNER_WAIT,
+                                     records_dir=records)
         if decision.passed:
             print(f"approval-gate: passed for pull request {number}, head {head}: an owner change, "
                   "every commit signed by the owner, verified by verify-trusted")

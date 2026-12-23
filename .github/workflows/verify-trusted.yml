@@ -9,6 +9,7 @@
 #
 # For an owner branch (ADR-0009) no code of the pull request runs at all: its
 # commits are read, and judged by the gate script of the default branch.
+# The records branch is checked out as data for that judgement (ADR-0022, decision 1).
 name: verify-trusted
 
 run-name: verify-trusted pr-${{ github.event.pull_request.number }} ${{ github.event.pull_request.head.sha }}
@@ -67,6 +68,17 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           path: candidate
+          fetch-depth: 0
+          persist-credentials: false
+
+      # For an owner branch: the records branch, as data. The gate script needs it to judge the owner commit of a
+      # draft signed with a session key (ADR-0009, point 2, as added to by ADR-0022, decision 1). Nothing of it runs.
+      - name: Check out the records branch
+        if: steps.kind.outputs.kind == 'owner'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: factory-records
+          path: records
           fetch-depth: 0
           persist-credentials: false
 
@@ -140,7 +152,7 @@ jobs:
         if: always() && steps.kind.outputs.kind == 'owner' && steps.pyyaml.outcome == 'success'
         env:
           SCAN_OUTCOME: ${{ steps.scan.outcome }}
-        run: python trusted/.factory/gate/approval_gate.py --owner-verify result.json --trusted trusted --candidate candidate
+        run: python trusted/.factory/gate/approval_gate.py --owner-verify result.json --trusted trusted --candidate candidate --records records
 
       - name: Upload result.json
         id: upload
