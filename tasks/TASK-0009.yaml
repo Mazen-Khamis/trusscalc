@@ -1,0 +1,25 @@
+schema: factory/task/1
+id: TASK-0009
+requirement: REQ-0006
+acceptance_tests: [tests/acceptance/test_extremes.py, tests/acceptance/test_forces.py, tests/acceptance/test_reactions.py, tests/acceptance/test_lengths.py, tests/acceptance/test_members.py, tests/acceptance/test_check_command.py]
+test_support: [tests/acceptance/data/triangle.json, tests/acceptance/data/right_angle.json, tests/acceptance/data/warren.json, tests/acceptance/data/not_determinate.json, tests/acceptance/data/empty_sections.json, tests/acceptance/data/no_members.json, tests/acceptance/data/undefined_node.json, tests/acceptance/data/only_tension.json, tests/acceptance/data/only_compression.json, tests/acceptance/data/no_load.json]
+allowed_paths: [src/trusscalc/cli.py]
+instruction: >-
+  Add a sixth command to the program in src/trusscalc/cli.py: trusscalc extremes <file>. The file has the format of
+  trusscalc forces (REQ-0001); read and solve it exactly as forces does (reuse solve_all or solve), so that extremes
+  accepts exactly the files forces accepts and refuses exactly the files forces refuses, with exit code 2, nothing
+  on standard output and a message starting with "error:" on standard error. Round each member force to one decimal
+  (round(f, 1)) and decide on the rounded value: tension if it is greater than 0, compression if it is less than 0;
+  a member that rounds to 0 is in neither group. Print exactly two lines, each followed by a newline, nothing else:
+  "tension: NAME FORCE" for the member with the greatest rounded force, then "compression: NAME FORCE" for the member
+  with the smallest rounded force. FORCE is formatted with the existing _fmt, and the compression force keeps its
+  minus sign (for example "compression: BC -10000.0"). If several members share the greatest (or smallest) rounded
+  value, the one that comes first in the file wins. If there is no member in tension the first line is
+  "tension: none"; if there is none in compression the second is "compression: none". A file accepted by forces
+  without members prints both lines as none with exit code 0. The usage message names all six commands, the five of
+  today and then trusscalc extremes <file>; the usage text and exit code 2 for a wrong number of arguments or an
+  unknown command stay as they are apart from that. trusscalc forces, reactions, lengths, members and check must
+  keep exactly their present behaviour and output. Use only the Python standard library. Change no file outside
+  src/trusscalc/cli.py.
+limits: {time_minutes: 20, turns: 30, runs: 3}
+model: claude-sonnet-5-5
