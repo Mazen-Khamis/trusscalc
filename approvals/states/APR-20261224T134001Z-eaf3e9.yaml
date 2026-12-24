@@ -1,0 +1,19 @@
+schema: factory/approval/1
+id: APR-20261224T134001Z-eaf3e9
+created: '2026-12-24T13:40:01Z'
+by: SES-20261224T132404Z-32aa21@role-session
+session: SES-20261224T132404Z-32aa21
+policy: sha256:4a47c7bbbc9f1907e0bae099ff72b5d76b10c252657b70f9a2b265aaac342f16
+covers:
+- kind: frame
+  ref: trusscalc
+  state: sha256:1178bccd93ac41335d763921a306d09f95908c374e94ed0d31ae9c9c5fcaf40a
+- kind: requirement
+  ref: REQ-0006
+  state: sha256:08a07f390313d933986c5172950951d1eb17285e127f83e08a5e7486004dd5d3
+- kind: task
+  ref: TASK-0009
+  state: sha256:0ee39b1c093d8be3795788e9bfe9cbd7f72fe7e0dc58c6f039721aee06119134
+- kind: tests
+  ref: TASK-0009
+  state: sha256:7790b05c6dd387627de709e9af41f134d8c9f03870031caad99e9a77f0f32a9c
