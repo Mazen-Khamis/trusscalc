@@ -1,0 +1,29 @@
+schema: factory/approval/1
+id: APR-20261224T234402Z-c14300
+created: '2026-12-24T23:44:02Z'
+by: SES-20261224T132404Z-32aa21@role-session
+session: SES-20261224T132404Z-32aa21
+policy: sha256:4a47c7bbbc9f1907e0bae099ff72b5d76b10c252657b70f9a2b265aaac342f16
+plan: PLN-20261224T224930Z-fac709
+covers:
+- kind: frame
+  ref: trusscalc
+  state: sha256:1178bccd93ac41335d763921a306d09f95908c374e94ed0d31ae9c9c5fcaf40a
+- kind: plan
+  ref: PLN-20261224T224930Z-fac709
+  state: sha256:735f89ced33ff3c4bf9a9a4b76bbb547fe31f397677dd74074253a5c2054f2f7
+- kind: requirement
+  ref: REQ-0007
+  state: sha256:d060d1789904019f56bd75cb9cd6e4e7a4539f83afdbbc70471bbe2ac1698309
+- kind: task
+  ref: TASK-0010
+  state: sha256:5ac6df878e04e1db74ce242acda515105c04d4d87f18fc006a71a3fc0e131508
+- kind: tests
+  ref: TASK-0010
+  state: sha256:a671bd210026b1a0bd767edee3be41081f2cf74fc3bf860b3b84257151afff27
+- kind: task
+  ref: TASK-0011
+  state: sha256:5ca30a7878409296f432cd3df63b8a1d527b94c6fc4636a5f4aa13acc3307c4f
+- kind: tests
+  ref: TASK-0011
+  state: sha256:46383fc40e6fa0a6cc08afa513dc06fb71bee6f7a57ea77204a612cb61ed5b3e
