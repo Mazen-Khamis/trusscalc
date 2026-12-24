@@ -1,0 +1,13 @@
+schema: factory/requirement/1
+id: REQ-0006
+statement: "For a truss file in the format of REQ-0001, the command trusscalc extremes <file> prints the member with the greatest tension and the member with the greatest compression, each with its axial force in newtons."
+acceptance_criteria:
+  - "The command prints exactly two lines on standard output, each followed by a newline, nothing else: first 'tension: NAME FORCE', then 'compression: NAME FORCE'. FORCE is formatted as in trusscalc forces (one decimal, a negative zero shown as 0.0), and the compression force keeps its minus sign."
+  - "A member is in tension if its force rounded to one decimal is greater than 0.0, and in compression if it is less than 0.0. A member whose force prints as 0.0 is in neither group."
+  - "The tension line names the member with the greatest rounded force, the compression line the member with the smallest (most negative) rounded force. For the triangle: 'tension: AB 3333.3' and 'compression: AC -6009.3'. For the right-angled truss: 'tension: AC 8000.0' and 'compression: BC -10000.0'. For the Warren truss: 'tension: BD 7211.1' and 'compression: DE -8000.0'."
+  - "If several members share the greatest rounded value, the member that comes first in the file wins (AC before BC in the triangle, BD before BE in the Warren truss)."
+  - "If no member is in tension the line is 'tension: none'; if no member is in compression the line is 'compression: none'. A truss with a member that carries no force prints both lines as 'none'."
+  - "Assumption: A file with no member that trusscalc forces accepts (for example nodes and members both empty) prints 'tension: none' and 'compression: none' with exit code 0."
+  - "A file that cannot be read, is not valid JSON, has the wrong shape or is not statically determinate is refused exactly as trusscalc forces refuses it: exit code 2, nothing on standard output, a message on standard error that starts with 'error:'. This includes the file that has nodes but no members section, which trusscalc forces refuses."
+  - "The usage message of the program names all six commands: forces, reactions, lengths, members, check and extremes. A wrong number of arguments or an unknown command still gives the usage message and exit code 2."
+  - "The commands trusscalc forces, reactions, lengths, members and check keep the behaviour of REQ-0001 to REQ-0005."
