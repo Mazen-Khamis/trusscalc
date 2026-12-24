@@ -185,12 +185,12 @@ def main(argv=None):
         argv = sys.argv[1:]
     argv = list(argv)
     if len(argv) != 2 or argv[0] not in (
-        "forces", "reactions", "lengths", "members", "check"
+        "forces", "reactions", "lengths", "members", "check", "extremes"
     ):
         print(
             "error: usage: trusscalc forces <file> | trusscalc reactions <file>"
             " | trusscalc lengths <file> | trusscalc members <file>"
-            " | trusscalc check <file>",
+            " | trusscalc check <file> | trusscalc extremes <file>",
             file=sys.stderr,
         )
         return 2
@@ -223,6 +223,19 @@ def main(argv=None):
         out = "".join("%s %s\n" % (m, "{:.3f}".format(d)) for m, d in lens)
     elif argv[0] == "forces":
         out = "".join("%s %s\n" % (m, _fmt(f)) for m, f in forces)
+    elif argv[0] == "extremes":
+        rounded = [(m, round(f, 1)) for m, f in forces]
+        tens = None
+        comp = None
+        for m, f in rounded:
+            if f > 0 and (tens is None or f > tens[1]):
+                tens = (m, f)
+            if f < 0 and (comp is None or f < comp[1]):
+                comp = (m, f)
+        out = "tension: %s\ncompression: %s\n" % (
+            "none" if tens is None else "%s %s" % (tens[0], _fmt(tens[1])),
+            "none" if comp is None else "%s %s" % (comp[0], _fmt(comp[1])),
+        )
     else:
         out = "".join("%s %s %s\n" % (n, d, _fmt(f)) for n, d, f in reacts)
     sys.stdout.write(out)
