@@ -1,0 +1,36 @@
+schema: factory/plan/1
+id: PLN-20261224T224930Z-fac709
+intent: TASK-0010
+goal: The human gets two new commands, trusscalc longest <file> and trusscalc shortest
+  <file>, that each print the name and the length in metres of the longest or the
+  shortest member of a truss file.
+tasks:
+- id: TASK-0010
+  purpose: Add trusscalc longest <file> to src/trusscalc/cli.py, reading the file
+    as lengths does, and name it in the usage message (seven commands).
+- id: TASK-0011
+  purpose: Add trusscalc shortest <file> to src/trusscalc/cli.py in the same way and
+    name it in the usage message (eight commands); it changes the same file and the
+    same usage message as TASK-0010, so it runs after it.
+  after:
+  - TASK-0010
+attempts:
+  max: 3
+budget:
+  minutes: 4
+  cost_usd: 0.36
+  basis: 11 earlier runs, median 0.666667 minutes and 0.05 USD; 2 runs per task expected;
+    1 reviewing role at 0.116667 minutes per run
+team:
+- role: analyst
+  reason: 'always: it drafted the plan'
+- role: planner
+  reason: 'always: it drafted the plan'
+- role: test-designer
+  reason: 'always: it drafted the plan'
+- role: implementer
+  specialisation: backend
+  reason: the allowed paths of TASK-0010 (no interface and no data files), TASK-0011
+    (no interface and no data files)
+- role: reviewer
+  reason: 'always: every change of a plan task is reviewed before any merge'

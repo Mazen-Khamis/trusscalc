@@ -1,0 +1,11 @@
+schema: factory/requirement/1
+id: REQ-0007
+statement: "For a truss file in the format of REQ-0001, the command trusscalc longest <file> prints the longest member and the command trusscalc shortest <file> prints the shortest member, each with its name and its length in metres."
+acceptance_criteria:
+  - "Each command prints exactly one line on standard output, followed by a newline, nothing else: 'NAME LENGTH', one space between them, no label and no unit. LENGTH has three decimals, as in trusscalc lengths (for example 'BC 5.000')."
+  - "trusscalc longest names the member with the greatest length, trusscalc shortest the member with the smallest length. For the triangle: longest 'AB 4.000', shortest 'AC 3.606'. For the right-angled truss: longest 'BC 5.000', shortest 'AB 3.000'. For the Warren truss: longest 'AB 4.000', shortest 'AD 3.606'."
+  - "Lengths are compared rounded to three decimals, as printed. If several members share the greatest (or smallest) rounded length, the member that comes first in the file wins (AB before BC and DE for the longest, and AD before BD, BE and CE for the shortest, in the Warren truss)."
+  - "A file that trusscalc lengths accepts but that has no member (for example nodes and members both empty, or nodes without a members section) prints the single line 'none' with exit code 0."
+  - "A file that cannot be read, is not valid JSON, has the wrong shape, names an unknown node in a member or has a non-numeric coordinate is refused exactly as trusscalc lengths refuses it: exit code 2, nothing on standard output, a message on standard error that starts with 'error:'. A truss that is not statically determinate is accepted, as by lengths."
+  - "The usage message of the program names the commands of today and the new ones: seven commands (forces, reactions, lengths, members, check, extremes, longest) once trusscalc longest exists, eight (and shortest) once trusscalc shortest exists. A wrong number of arguments or an unknown command still gives the usage message and exit code 2."
+  - "The commands trusscalc forces, reactions, lengths, members, check and extremes keep the behaviour of REQ-0001 to REQ-0006."
