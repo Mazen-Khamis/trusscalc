@@ -1,0 +1,43 @@
+schema: factory/workorder/1
+id: WO-20261224T134555Z-3b97a4
+created: '2026-12-24T13:45:55Z'
+by: factory
+run: RUN-20261224T134555Z-2c0e57
+task: TASK-0009
+base_commit: 05ebea9a82f9ba8d7869556fe50ded9268aba1e6
+starts_from:
+  approval: APR-20261224T134001Z-eaf3e9
+  states:
+    frame: sha256:1178bccd93ac41335d763921a306d09f95908c374e94ed0d31ae9c9c5fcaf40a
+    requirement: sha256:08a07f390313d933986c5172950951d1eb17285e127f83e08a5e7486004dd5d3
+    task: sha256:0ee39b1c093d8be3795788e9bfe9cbd7f72fe7e0dc58c6f039721aee06119134
+    tests: sha256:7790b05c6dd387627de709e9af41f134d8c9f03870031caad99e9a77f0f32a9c
+instruction: 'Add a sixth command to the program in src/trusscalc/cli.py: trusscalc
+  extremes <file>. The file has the format of trusscalc forces (REQ-0001); read and
+  solve it exactly as forces does (reuse solve_all or solve), so that extremes accepts
+  exactly the files forces accepts and refuses exactly the files forces refuses, with
+  exit code 2, nothing on standard output and a message starting with "error:" on
+  standard error. Round each member force to one decimal (round(f, 1)) and decide
+  on the rounded value: tension if it is greater than 0, compression if it is less
+  than 0; a member that rounds to 0 is in neither group. Print exactly two lines,
+  each followed by a newline, nothing else: "tension: NAME FORCE" for the member with
+  the greatest rounded force, then "compression: NAME FORCE" for the member with the
+  smallest rounded force. FORCE is formatted with the existing _fmt, and the compression
+  force keeps its minus sign (for example "compression: BC -10000.0"). If several
+  members share the greatest (or smallest) rounded value, the one that comes first
+  in the file wins. If there is no member in tension the first line is "tension: none";
+  if there is none in compression the second is "compression: none". A file accepted
+  by forces without members prints both lines as none with exit code 0. The usage
+  message names all six commands, the five of today and then trusscalc extremes <file>;
+  the usage text and exit code 2 for a wrong number of arguments or an unknown command
+  stay as they are apart from that. trusscalc forces, reactions, lengths, members
+  and check must keep exactly their present behaviour and output. Use only the Python
+  standard library. Change no file outside src/trusscalc/cli.py.'
+allowed_paths:
+- src/trusscalc/cli.py
+limits:
+  time_minutes: 20
+  turns: 30
+adapter: claude-code
+model_requested: claude-sonnet-5-5
+credential: CRED-trusscalc-1
