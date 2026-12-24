@@ -1,0 +1,22 @@
+schema: factory/task/1
+id: TASK-0011
+requirement: REQ-0007
+acceptance_tests: [tests/acceptance/test_shortest.py, tests/acceptance/test_longest.py, tests/acceptance/test_extremes.py, tests/acceptance/test_forces.py, tests/acceptance/test_reactions.py, tests/acceptance/test_lengths.py, tests/acceptance/test_members.py, tests/acceptance/test_check_command.py]
+test_support: [tests/acceptance/data/triangle.json, tests/acceptance/data/right_angle.json, tests/acceptance/data/warren.json, tests/acceptance/data/not_determinate.json, tests/acceptance/data/empty_sections.json, tests/acceptance/data/no_members.json, tests/acceptance/data/undefined_node.json, tests/acceptance/data/only_tension.json, tests/acceptance/data/only_compression.json, tests/acceptance/data/no_load.json]
+allowed_paths: [src/trusscalc/cli.py]
+instruction: >-
+  Add an eighth command to the program in src/trusscalc/cli.py: trusscalc shortest <file>, next to trusscalc longest
+  <file> that exists after TASK-0010. The file has the format of trusscalc lengths (REQ-0001); read it exactly as
+  longest and lengths do (reuse the function lengths), so that shortest accepts exactly the files lengths accepts and
+  refuses exactly the files lengths refuses, with exit code 2, nothing on standard output and a message starting with
+  "error:" on standard error. Round each length to three decimals (round(d, 3)) and decide on the rounded value: the
+  member with the smallest rounded length wins, and if several members share it, the one that comes first in the file
+  wins. Print exactly one line followed by a newline, nothing else: "NAME LENGTH", one space between them, no label
+  and no unit, LENGTH formatted with "{:.3f}" as in lengths (for example "AB 3.000"). If the file is accepted but has
+  no member, print the single line "none" and exit with code 0. The usage message names all eight commands, the seven
+  of today and then trusscalc shortest <file>; the usage text and exit code 2 for a wrong number of arguments or an
+  unknown command stay as they are apart from that. trusscalc forces, reactions, lengths, members, check, extremes and
+  longest must keep exactly their present behaviour and output. Use only the Python standard library. Change no file
+  outside src/trusscalc/cli.py.
+limits: {time_minutes: 20, turns: 30, runs: 3}
+model: claude-sonnet-5-5
