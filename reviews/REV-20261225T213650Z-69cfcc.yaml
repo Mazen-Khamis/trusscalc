@@ -1,0 +1,30 @@
+schema: factory/review/1
+id: REV-20261225T213650Z-69cfcc
+created: '2026-12-25T21:36:58Z'
+by: factory
+role: reviewer
+role_run: RR-20261225T213650Z-d6b325
+task: TASK-0010
+run: RUN-20261225T213048Z-6397c7
+head: f0eb1e7fcd8f0daa655eb4a2a73ad17b8e7578f0
+evidence: EV-20261225T213539Z-723442
+findings:
+- severity: note
+  path: src/trusscalc/cli.py
+  text: longest goes through the same branch as lengths (lengths(data)) and shares
+    its error handling. It therefore accepts and refuses exactly the files lengths
+    does, with exit code 2, nothing on standard output and an 'error:' message on
+    standard error.
+- severity: note
+  path: src/trusscalc/cli.py
+  text: The comparison uses round(d, 3) with a strict '>'. A tie on the rounded length
+    therefore goes to the first member in the file. Formatting the rounded value with
+    '{:.3f}' prints the same digits that lengths prints for that member, because Python's
+    round and format both round the binary value correctly. A file without members
+    prints 'none' with exit code 0.
+- severity: note
+  path: src/trusscalc/cli.py
+  text: The usage message now names the seven commands, with longest last. The rest
+    of its text is unchanged, and so is the exit-code-2 path for a wrong number of
+    arguments or an unknown command. The other six commands are not touched.
+verdict: ok
