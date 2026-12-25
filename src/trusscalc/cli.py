@@ -185,13 +185,14 @@ def main(argv=None):
         argv = sys.argv[1:]
     argv = list(argv)
     if len(argv) != 2 or argv[0] not in (
-        "forces", "reactions", "lengths", "members", "check", "extremes", "longest"
+        "forces", "reactions", "lengths", "members", "check", "extremes", "longest",
+        "shortest",
     ):
         print(
             "error: usage: trusscalc forces <file> | trusscalc reactions <file>"
             " | trusscalc lengths <file> | trusscalc members <file>"
             " | trusscalc check <file> | trusscalc extremes <file>"
-            " | trusscalc longest <file>",
+            " | trusscalc longest <file> | trusscalc shortest <file>",
             file=sys.stderr,
         )
         return 2
@@ -207,7 +208,7 @@ def main(argv=None):
                 total = total_length(data)
             except ValueError as e:
                 raise TrussError(str(e))
-        elif argv[0] in ("lengths", "longest"):
+        elif argv[0] in ("lengths", "longest", "shortest"):
             lens = lengths(data)
         elif argv[0] == "members":
             cnt = count(data)
@@ -227,6 +228,13 @@ def main(argv=None):
         for m, d in lens:
             r = round(d, 3)
             if best is None or r > best[1]:
+                best = (m, r)
+        out = "none\n" if best is None else "%s %s\n" % (best[0], "{:.3f}".format(best[1]))
+    elif argv[0] == "shortest":
+        best = None
+        for m, d in lens:
+            r = round(d, 3)
+            if best is None or r < best[1]:
                 best = (m, r)
         out = "none\n" if best is None else "%s %s\n" % (best[0], "{:.3f}".format(best[1]))
     elif argv[0] == "forces":
