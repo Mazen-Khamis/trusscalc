@@ -1,0 +1,11 @@
+schema: factory/approval/1
+id: APR-20261225T223917Z-1587d0
+created: '2026-12-25T22:39:17Z'
+by: SES-20261225T212805Z-f7348a@role-session
+covers:
+- kind: change
+  ref: TASK-0011
+  commit: d54b5715e7d78276b7661c16b0eed3704db3ffbd
+  evidence: EV-20261225T223429Z-7a49f5
+session: SES-20261225T212805Z-f7348a
+policy: sha256:4a47c7bbbc9f1907e0bae099ff72b5d76b10c252657b70f9a2b265aaac342f16
