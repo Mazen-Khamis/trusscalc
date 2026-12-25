@@ -1,0 +1,39 @@
+schema: factory/workorder/1
+id: WO-20261225T222956Z-bdcda8
+created: '2026-12-25T22:29:56Z'
+by: factory
+run: RUN-20261225T222956Z-957c29
+task: TASK-0011
+base_commit: 219aaaf13f5259509b4bf27e3637b76efd78c785
+starts_from:
+  approval: APR-20261224T234402Z-c14300
+  states:
+    frame: sha256:1178bccd93ac41335d763921a306d09f95908c374e94ed0d31ae9c9c5fcaf40a
+    requirement: sha256:d060d1789904019f56bd75cb9cd6e4e7a4539f83afdbbc70471bbe2ac1698309
+    task: sha256:5ca30a7878409296f432cd3df63b8a1d527b94c6fc4636a5f4aa13acc3307c4f
+    tests: sha256:46383fc40e6fa0a6cc08afa513dc06fb71bee6f7a57ea77204a612cb61ed5b3e
+instruction: 'Add an eighth command to the program in src/trusscalc/cli.py: trusscalc
+  shortest <file>, next to trusscalc longest <file> that exists after TASK-0010. The
+  file has the format of trusscalc lengths (REQ-0001); read it exactly as longest
+  and lengths do (reuse the function lengths), so that shortest accepts exactly the
+  files lengths accepts and refuses exactly the files lengths refuses, with exit code
+  2, nothing on standard output and a message starting with "error:" on standard error.
+  Round each length to three decimals (round(d, 3)) and decide on the rounded value:
+  the member with the smallest rounded length wins, and if several members share it,
+  the one that comes first in the file wins. Print exactly one line followed by a
+  newline, nothing else: "NAME LENGTH", one space between them, no label and no unit,
+  LENGTH formatted with "{:.3f}" as in lengths (for example "AB 3.000"). If the file
+  is accepted but has no member, print the single line "none" and exit with code 0.
+  The usage message names all eight commands, the seven of today and then trusscalc
+  shortest <file>; the usage text and exit code 2 for a wrong number of arguments
+  or an unknown command stay as they are apart from that. trusscalc forces, reactions,
+  lengths, members, check, extremes and longest must keep exactly their present behaviour
+  and output. Use only the Python standard library. Change no file outside src/trusscalc/cli.py.'
+allowed_paths:
+- src/trusscalc/cli.py
+limits:
+  time_minutes: 20
+  turns: 30
+adapter: claude-code
+model_requested: claude-sonnet-5-5
+credential: CRED-trusscalc-1
