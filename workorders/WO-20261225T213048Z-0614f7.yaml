@@ -1,0 +1,38 @@
+schema: factory/workorder/1
+id: WO-20261225T213048Z-0614f7
+created: '2026-12-25T21:30:48Z'
+by: factory
+run: RUN-20261225T213048Z-6397c7
+task: TASK-0010
+base_commit: b71899ac37806e7ae91371f741e70235eadacd36
+starts_from:
+  approval: APR-20261224T234402Z-c14300
+  states:
+    frame: sha256:1178bccd93ac41335d763921a306d09f95908c374e94ed0d31ae9c9c5fcaf40a
+    requirement: sha256:d060d1789904019f56bd75cb9cd6e4e7a4539f83afdbbc70471bbe2ac1698309
+    task: sha256:5ac6df878e04e1db74ce242acda515105c04d4d87f18fc006a71a3fc0e131508
+    tests: sha256:a671bd210026b1a0bd767edee3be41081f2cf74fc3bf860b3b84257151afff27
+instruction: 'Add a seventh command to the program in src/trusscalc/cli.py: trusscalc
+  longest <file>. The file has the format of trusscalc lengths (REQ-0001); read it
+  exactly as lengths does (reuse the function lengths), so that longest accepts exactly
+  the files lengths accepts and refuses exactly the files lengths refuses, with exit
+  code 2, nothing on standard output and a message starting with "error:" on standard
+  error. Round each length to three decimals (round(d, 3)) and decide on the rounded
+  value: the member with the greatest rounded length wins, and if several members
+  share it, the one that comes first in the file wins. Print exactly one line followed
+  by a newline, nothing else: "NAME LENGTH", one space between them, no label and
+  no unit, LENGTH formatted with "{:.3f}" as in lengths (for example "BC 5.000").
+  If the file is accepted but has no member, print the single line "none" and exit
+  with code 0. The usage message names all seven commands, the six of today and then
+  trusscalc longest <file>; the usage text and exit code 2 for a wrong number of arguments
+  or an unknown command stay as they are apart from that. trusscalc forces, reactions,
+  lengths, members, check and extremes must keep exactly their present behaviour and
+  output. Use only the Python standard library. Change no file outside src/trusscalc/cli.py.'
+allowed_paths:
+- src/trusscalc/cli.py
+limits:
+  time_minutes: 20
+  turns: 30
+adapter: claude-code
+model_requested: claude-sonnet-5-5
+credential: CRED-trusscalc-1
