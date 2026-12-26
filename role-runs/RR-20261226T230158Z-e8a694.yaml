@@ -1,0 +1,43 @@
+schema: factory/role-run/1
+id: RR-20261226T230158Z-e8a694
+created: '2026-12-26T23:02:04Z'
+by: factory
+role: reviewer
+plan: PLN-20261226T161852Z-e58f4e
+task: TASK-0012
+run: RUN-20261226T225844Z-84b9ed
+head: 680e7fa748a2c4fecda26fb475fcc8636ca973e8
+adapter: anthropic
+provider: anthropic
+credential: FACTORY_REVIEWER_KEY
+model_requested: claude-opus-5-5
+model_reported: claude-opus-5-5
+inputs:
+- kind: task
+  ref: TASK-0012
+  state: sha256:adcc1a0516c34cbc88691f0a7cfeef2e1b8c18516b753e474ef5633c76202eda
+- kind: tests
+  ref: TASK-0012
+  state: sha256:8eedda2d56b0caa0ecefbb8b31f705d4cafe106dc236b999137a7eb82dee6e06
+- kind: diff
+  ref: b125ce11b5350af5bba1beea0ff4ca444e69fe78..680e7fa748a2c4fecda26fb475fcc8636ca973e8
+  state: sha256:3f4dd89fd1ada8f09b1a0c0781f0b2ee19233ab4e3109e56075e0c51ae01e719
+- kind: evidence
+  ref: EV-20261226T230128Z-d4027e
+  state: sha256:9dfda717863902287caef76f3ee2c0264cfe996adf867ca94d9292419c281f69
+outputs:
+- REV-20261226T230158Z-1a483f
+usage:
+  billing: api
+  source: the messages API of anthropic
+  models:
+    claude-opus-5-5: &id001
+      input: 16587
+      output: 641
+  tokens: *id001
+  estimated_cost_usd: 0.079168
+  billed_cost_usd: null
+  turns: 1
+started: '2026-12-26T23:01:58Z'
+ended: '2026-12-26T23:02:04Z'
+outcome: completed
