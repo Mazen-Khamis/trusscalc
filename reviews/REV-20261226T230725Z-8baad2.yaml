@@ -1,0 +1,27 @@
+schema: factory/review/1
+id: REV-20261226T230725Z-8baad2
+created: '2026-12-26T23:07:32Z'
+by: factory
+role: reviewer
+role_run: RR-20261226T230725Z-ce0188
+task: TASK-0013
+run: RUN-20261226T230420Z-3186ba
+head: 7934471e34510ececc43faafee8f3ceab7cae6f9
+evidence: EV-20261226T230654Z-355aef
+findings:
+- severity: note
+  path: src/trusscalc/cli.py
+  text: total-length is read through the same lengths(data) call as lengths, longest
+    and shortest. It therefore accepts and refuses exactly the files lengths does,
+    including refusing a member with an unknown node. It does not use trusscalc.totals.total_length.
+- severity: note
+  path: src/trusscalc/cli.py
+  text: The unrounded lengths are summed and rounded once with "{:.3f}". The output
+    is one line with no label. A file without members gives sum([], 0.0) and prints
+    "0.000". This matches the instruction and test_the_sum_is_rounded_once_and_not_from_rounded_lengths.
+- severity: note
+  path: src/trusscalc/cli.py
+  text: The usage text only gains " | trusscalc total-length <file>" at the end, and
+    the command is added to the accepted list. The behaviour of the other nine commands
+    is unchanged. Only the allowed file is touched.
+verdict: ok
