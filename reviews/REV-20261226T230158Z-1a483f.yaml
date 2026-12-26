@@ -1,0 +1,26 @@
+schema: factory/review/1
+id: REV-20261226T230158Z-1a483f
+created: '2026-12-26T23:02:04Z'
+by: factory
+role: reviewer
+role_run: RR-20261226T230158Z-e8a694
+task: TASK-0012
+run: RUN-20261226T225844Z-84b9ed
+head: 680e7fa748a2c4fecda26fb475fcc8636ca973e8
+evidence: EV-20261226T230128Z-d4027e
+findings:
+- severity: should
+  path: src/trusscalc/cli.py
+  text: 'Load entries are checked with the existing helper _pair, whose body is not
+    in the diff. If _pair also checks that the two items are numbers (as the coordinate
+    checks of lengths/check suggest), summary would refuse a load such as {"C": ["a",
+    "b"]}. The task forbids that: refuse only a load entry that is not a list of two
+    items, and check nothing else. Confirm that _pair checks only the shape, or use
+    an explicit isinstance(f, list) and len(f) == 2 test instead.'
+- severity: note
+  path: src/trusscalc/cli.py
+  text: Usage text, dispatch, refusal on a non-object top level or section and on
+    a non-list support, the zero count for a missing section, and the four-line output
+    all match the task. No name, determinacy or solve checks are made, and the other
+    commands' branches are untouched. The trusted verification run passed.
+verdict: ok
