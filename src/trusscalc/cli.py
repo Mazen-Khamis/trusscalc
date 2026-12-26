@@ -175,6 +175,24 @@ def count(data):
     return tuple(result)
 
 
+def summary(data):
+    """Return (nodes, members, supports, loads) entry counts."""
+    if not isinstance(data, dict):
+        raise TrussError("top level must be a JSON object")
+    secs = {}
+    for key in ("nodes", "members", "supports", "loads"):
+        sec = data.get(key, {})
+        if not isinstance(sec, dict):
+            raise TrussError('"%s" must be an object' % key)
+        secs[key] = sec
+    for n, dirs in secs["supports"].items():
+        if not isinstance(dirs, list):
+            raise TrussError('support "%s" must be a list' % n)
+    for n, f in secs["loads"].items():
+        _pair(f, 'load "%s"' % n)
+    return tuple(len(secs[k]) for k in ("nodes", "members", "supports", "loads"))
+
+
 def _fmt(v):
     s = "{:.1f}".format(v)
     return "0.0" if s == "-0.0" else s
@@ -186,13 +204,14 @@ def main(argv=None):
     argv = list(argv)
     if len(argv) != 2 or argv[0] not in (
         "forces", "reactions", "lengths", "members", "check", "extremes", "longest",
-        "shortest",
+        "shortest", "summary",
     ):
         print(
             "error: usage: trusscalc forces <file> | trusscalc reactions <file>"
             " | trusscalc lengths <file> | trusscalc members <file>"
             " | trusscalc check <file> | trusscalc extremes <file>"
-            " | trusscalc longest <file> | trusscalc shortest <file>",
+            " | trusscalc longest <file> | trusscalc shortest <file>"
+            " | trusscalc summary <file>",
             file=sys.stderr,
         )
         return 2
@@ -212,6 +231,8 @@ def main(argv=None):
             lens = lengths(data)
         elif argv[0] == "members":
             cnt = count(data)
+        elif argv[0] == "summary":
+            summ = summary(data)
         else:
             forces, reacts = solve_all(data)
     except TrussError as e:
@@ -221,6 +242,8 @@ def main(argv=None):
         out = "refused: %d\ntotal length: %s\n" % (len(refused), "{:.3f}".format(total))
     elif argv[0] == "members":
         out = "nodes: %d\nmembers: %d\n" % cnt
+    elif argv[0] == "summary":
+        out = "nodes: %d\nmembers: %d\nsupports: %d\nloads: %d\n" % summ
     elif argv[0] == "lengths":
         out = "".join("%s %s\n" % (m, "{:.3f}".format(d)) for m, d in lens)
     elif argv[0] == "longest":
