@@ -1,0 +1,40 @@
+schema: factory/workorder/1
+id: WO-20261226T230420Z-da0dfa
+created: '2026-12-26T23:04:20Z'
+by: factory
+run: RUN-20261226T230420Z-3186ba
+task: TASK-0013
+base_commit: 2d5e44cc4e99c7dbac98211098e72aa03a14ed78
+starts_from:
+  approval: APR-20261226T172156Z-2b717f
+  states:
+    frame: sha256:1178bccd93ac41335d763921a306d09f95908c374e94ed0d31ae9c9c5fcaf40a
+    requirement: sha256:a3b2e8386844685dda5ffa47bd622a50bed9717a668ab3214598abb2d9ba5f12
+    task: sha256:217be22526e136280f3da2f365610cf2c876f243e76fd34e04f1029c65c05212
+    tests: sha256:ba57d2d0782cd20c8e4a9d1670233749345e51a1333d677a0007136f06461308
+instruction: 'Add a tenth command to the program in src/trusscalc/cli.py: trusscalc
+  total-length <file>, next to trusscalc summary <file> that exists after TASK-0012.
+  The file has the format of trusscalc lengths (REQ-0001); read it exactly as lengths,
+  longest and shortest do (reuse the function lengths), so that total-length accepts
+  exactly the files lengths accepts and refuses exactly the files lengths refuses,
+  with exit code 2, nothing on standard output and a message starting with "error:"
+  on standard error. Never skip a member: do not use the function total_length of
+  the package trusscalc.totals, which skips a member with an unknown node. Add up
+  the unrounded lengths and round the sum once, at the end (not the sum of lengths
+  already rounded). Print exactly one line followed by a newline, nothing else: the
+  sum formatted with "{:.3f}", with no label and no unit (for example "11.211"). If
+  the file is accepted but has no member, print the single line "0.000" and exit with
+  code 0. The usage message names all ten commands, the nine of today and then trusscalc
+  total-length <file>; the usage text and exit code 2 for a wrong number of arguments
+  or an unknown command stay as they are apart from that. trusscalc forces, reactions,
+  lengths, members, check, extremes, longest, shortest and summary must keep exactly
+  their present behaviour and output. Use only the Python standard library. Change
+  no file outside src/trusscalc/cli.py.'
+allowed_paths:
+- src/trusscalc/cli.py
+limits:
+  time_minutes: 20
+  turns: 30
+adapter: claude-code
+model_requested: claude-sonnet-5-5
+credential: CRED-trusscalc-1
