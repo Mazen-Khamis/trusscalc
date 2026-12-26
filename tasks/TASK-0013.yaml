@@ -1,0 +1,23 @@
+schema: factory/task/1
+id: TASK-0013
+requirement: REQ-0008
+acceptance_tests: [tests/acceptance/test_total_length.py, tests/acceptance/test_summary.py, tests/acceptance/test_shortest.py, tests/acceptance/test_longest.py, tests/acceptance/test_extremes.py, tests/acceptance/test_forces.py, tests/acceptance/test_reactions.py, tests/acceptance/test_lengths.py, tests/acceptance/test_members.py, tests/acceptance/test_check_command.py]
+test_support: [tests/acceptance/data/triangle.json, tests/acceptance/data/right_angle.json, tests/acceptance/data/warren.json, tests/acceptance/data/not_determinate.json, tests/acceptance/data/empty_sections.json, tests/acceptance/data/no_members.json, tests/acceptance/data/undefined_node.json, tests/acceptance/data/only_tension.json, tests/acceptance/data/only_compression.json, tests/acceptance/data/no_load.json]
+allowed_paths: [src/trusscalc/cli.py]
+instruction: >-
+  Add a tenth command to the program in src/trusscalc/cli.py: trusscalc total-length <file>, next to trusscalc
+  summary <file> that exists after TASK-0012. The file has the format of trusscalc lengths (REQ-0001); read it
+  exactly as lengths, longest and shortest do (reuse the function lengths), so that total-length accepts exactly
+  the files lengths accepts and refuses exactly the files lengths refuses, with exit code 2, nothing on standard
+  output and a message starting with "error:" on standard error. Never skip a member: do not use the function
+  total_length of the package trusscalc.totals, which skips a member with an unknown node. Add up the unrounded
+  lengths and round the sum once, at the end (not the sum of lengths already rounded). Print exactly one line
+  followed by a newline, nothing else: the sum formatted with "{:.3f}", with no label and no unit (for example
+  "11.211"). If the file is accepted but has no member, print the single line "0.000" and exit with code 0. The
+  usage message names all ten commands, the nine of today and then trusscalc total-length <file>; the usage text
+  and exit code 2 for a wrong number of arguments or an unknown command stay as they are apart from that.
+  trusscalc forces, reactions, lengths, members, check, extremes, longest, shortest and summary must keep exactly
+  their present behaviour and output. Use only the Python standard library. Change no file outside
+  src/trusscalc/cli.py.
+limits: {time_minutes: 20, turns: 30, runs: 3}
+model: claude-sonnet-5-5
