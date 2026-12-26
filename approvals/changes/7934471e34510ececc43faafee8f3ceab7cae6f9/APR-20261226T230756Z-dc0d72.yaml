@@ -1,0 +1,27 @@
+schema: factory/approval/1
+id: APR-20261226T230756Z-dc0d72
+created: '2026-12-26T23:07:56Z'
+by: SES-20261226T225731Z-d8fe37@role-session
+covers:
+- kind: change
+  ref: TASK-0013
+  commit: 7934471e34510ececc43faafee8f3ceab7cae6f9
+  evidence: EV-20261226T230654Z-355aef
+session: SES-20261226T225731Z-d8fe37
+policy: sha256:4a47c7bbbc9f1907e0bae099ff72b5d76b10c252657b70f9a2b265aaac342f16
+plan: PLN-20261226T161852Z-e58f4e
+grade: 1
+criteria:
+  evidence_passed_for_head: the evidence EV-20261226T230654Z-355aef passed for exactly
+    the head 7934471e34510ececc43faafee8f3ceab7cae6f9
+  plan_approval_covers_task: the approval APR-20261226T172156Z-2b717f of the plan
+    PLN-20261226T161852Z-e58f4e covers TASK-0013 at its current states
+  within_allowed_paths: 1 changed path(s), all within src/trusscalc/cli.py
+  within_budget: 1.3 of 4 minutes and 0.26 USD of 0.37 USD used
+  no_dependency: no dependency file changes
+  no_acceptance_test: no acceptance test and no file the tests run with changes
+  no_workflow_file: nothing under .github/ changes
+  nothing_under_factory: nothing under .factory/ changes
+  no_state_file: nothing under plans/, tasks/ or requirements/ changes
+  no_blocking_finding: the review REV-20261226T230725Z-8baad2 of the Reviewer is ok
+    with 3 finding(s)
