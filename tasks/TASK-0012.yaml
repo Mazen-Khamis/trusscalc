@@ -1,0 +1,24 @@
+schema: factory/task/1
+id: TASK-0012
+requirement: REQ-0008
+acceptance_tests: [tests/acceptance/test_summary.py, tests/acceptance/test_shortest.py, tests/acceptance/test_longest.py, tests/acceptance/test_extremes.py, tests/acceptance/test_forces.py, tests/acceptance/test_reactions.py, tests/acceptance/test_lengths.py, tests/acceptance/test_members.py, tests/acceptance/test_check_command.py]
+test_support: [tests/acceptance/data/triangle.json, tests/acceptance/data/right_angle.json, tests/acceptance/data/warren.json, tests/acceptance/data/not_determinate.json, tests/acceptance/data/empty_sections.json, tests/acceptance/data/no_members.json, tests/acceptance/data/undefined_node.json, tests/acceptance/data/only_tension.json, tests/acceptance/data/only_compression.json, tests/acceptance/data/no_load.json]
+allowed_paths: [src/trusscalc/cli.py]
+instruction: >-
+  Add a ninth command to the program in src/trusscalc/cli.py: trusscalc summary <file>. The file has the format of
+  REQ-0001. Print exactly four lines, each ending with a newline, nothing else: "nodes: N", "members: M",
+  "supports: S" and "loads: L", in this order, with no unit; each number is the number of entries (len) of the
+  section of that name. Supports are counted by entry (supported node), not by fixed direction; a load of [0, 0]
+  still counts. A missing section counts as 0, so the file {} prints four zeros. Do not check that members,
+  supports and loads name known nodes, do not check that the truss is statically determinate, and do not solve the
+  system. Refuse with a TrussError, so that the program prints a message starting with "error:" on standard error,
+  nothing on standard output, and exits with code 2: a file that cannot be read or is not valid JSON (as the other
+  commands do), a top level that is not a JSON object, a section "nodes", "members", "supports" or "loads" that is
+  not an object, a support entry that is not a list, and a load entry that is not a list of two items. Do not
+  check anything else (not the coordinates, not the member ends, not the directions). The usage message names all
+  nine commands, the eight of today and then trusscalc summary <file>; the usage text and exit code 2 for a wrong
+  number of arguments or an unknown command stay as they are apart from that. trusscalc forces, reactions,
+  lengths, members, check, extremes, longest and shortest must keep exactly their present behaviour and output.
+  Use only the Python standard library. Change no file outside src/trusscalc/cli.py.
+limits: {time_minutes: 20, turns: 30, runs: 3}
+model: claude-sonnet-5-5
