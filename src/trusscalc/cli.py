@@ -204,14 +204,14 @@ def main(argv=None):
     argv = list(argv)
     if len(argv) != 2 or argv[0] not in (
         "forces", "reactions", "lengths", "members", "check", "extremes", "longest",
-        "shortest", "summary",
+        "shortest", "summary", "total-length",
     ):
         print(
             "error: usage: trusscalc forces <file> | trusscalc reactions <file>"
             " | trusscalc lengths <file> | trusscalc members <file>"
             " | trusscalc check <file> | trusscalc extremes <file>"
             " | trusscalc longest <file> | trusscalc shortest <file>"
-            " | trusscalc summary <file>",
+            " | trusscalc summary <file> | trusscalc total-length <file>",
             file=sys.stderr,
         )
         return 2
@@ -227,7 +227,7 @@ def main(argv=None):
                 total = total_length(data)
             except ValueError as e:
                 raise TrussError(str(e))
-        elif argv[0] in ("lengths", "longest", "shortest"):
+        elif argv[0] in ("lengths", "longest", "shortest", "total-length"):
             lens = lengths(data)
         elif argv[0] == "members":
             cnt = count(data)
@@ -246,6 +246,8 @@ def main(argv=None):
         out = "nodes: %d\nmembers: %d\nsupports: %d\nloads: %d\n" % summ
     elif argv[0] == "lengths":
         out = "".join("%s %s\n" % (m, "{:.3f}".format(d)) for m, d in lens)
+    elif argv[0] == "total-length":
+        out = "{:.3f}\n".format(sum((d for _, d in lens), 0.0))
     elif argv[0] == "longest":
         best = None
         for m, d in lens:
