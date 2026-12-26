@@ -1,0 +1,10 @@
+schema: factory/grant/1
+id: SES-20261226T225731Z-d8fe37
+created: '2026-12-26T22:57:23Z'
+by: owner@role-human
+session_key: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGzmeMU05zpClLSNLb2VhXlZ2ksenDPaw5akjBwYhU/4
+policy: sha256:4a47c7bbbc9f1907e0bae099ff72b5d76b10c252657b70f9a2b265aaac342f16
+valid_until: '2026-12-27T10:57:23Z'
+max_approvals: 30
+plans:
+- PLN-20261226T161852Z-e58f4e
