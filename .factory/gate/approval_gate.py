@@ -20,7 +20,8 @@ This module decides whether a change may be merged. It is used in two places:
 Both run this very text, so both decide the same way. For that reason the
 module uses the standard library and PyYAML only and imports nothing else of
 the factory. `tools/make_gate_script.py` writes the copy; a test fails if the
-copy differs.
+copy differs. How it finds `git`, `ssh-keygen` and `gh` is the rule of
+`factory.programs`, held here as a text of its own (issue #184).
 
 What it trusts, and where it takes it from:
 
@@ -47,9 +48,10 @@ only; a line of the list of signers never names a session. An approval or a
 rejection signed by a session key counts only under the signed policy
 `.factory/policy.yaml` of the default branch, which the grant and the record
 name by its hash, given before `valid_until` of the grant, within its count and
-without an end record; an approval must also be checked before `valid_until`,
-a rejection stands once given (RC-005, O-8 as the human corrected it on 6 Dec
-2026). Such a record fails alone; the branch stays valid.
+before any end record of the session on the branch: the end stops the signing,
+not what was signed before it (RC-023). An approval must also be checked before
+`valid_until`, a rejection stands once given (RC-005, O-8 as the human corrected
+it on 6 Dec 2026). Such a record fails alone; the branch stays valid.
 
 Sessions at the start of the server (ADR-0022, decisions b and d; RC-018): a
 policy that names `projects` may also let a session sign the approval of a
@@ -79,6 +81,7 @@ import tempfile
 import time
 import zipfile
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -107,7 +110,8 @@ ROLES_OF_KIND = {"approval": (ROLE_HUMAN, ROLE_SESSION), "rejection": (ROLE_HUMA
                  "grant": (ROLE_HUMAN,), "session-end": (ROLE_SESSION,),
                  "workorder": (ROLE_FACTORY,), "run": (ROLE_FACTORY,), "evidence": (ROLE_FACTORY,), "blocker": (ROLE_FACTORY,),
                  "plan-control": (ROLE_FACTORY,),                         # pause and resumption of a plan (RC-015, proposed)
-                 "role-run": (ROLE_FACTORY,), "review": (ROLE_FACTORY,)}  # a role holds no key (RC-016, ADR-0020, proposed)
+                 "role-run": (ROLE_FACTORY,), "review": (ROLE_FACTORY,),  # a role holds no key (RC-016, ADR-0020, proposed)
+                 "stop": (ROLE_FACTORY,)}                                 # why a plan or a run stopped; no rule reads it (ADR-0024)
 # The policy of the project for sessions (ADR-0013, point 1): a file of the default branch, signed as a file by a human
 # approver in this namespace. Every session stays within these bounds, whatever the policy says.
 POLICY_PATH = ".factory/policy.yaml"
@@ -157,6 +161,7 @@ _PATHS = (
     ("plan-control", re.compile(rf"^plan-controls/(PLC-{_ID})\.yaml$")),
     ("role-run", re.compile(rf"^role-runs/(RR-{_ID})\.yaml$")),
     ("review", re.compile(rf"^reviews/(REV-{_ID})\.yaml$")),
+    ("stop", re.compile(rf"^stops/(STP-{_ID})\.yaml$")),
 )
 _EVIDENCE_PATH = re.compile(rf"^evidence/(EV-{_ID})/evidence\.yaml$")
 _GOOD_SIGNATURE = re.compile(r'^Good "git" signature for (\S+) with \S+ key \S+\s*$', re.MULTILINE)
@@ -213,11 +218,37 @@ class Decision:
     evidence: str | None = None
 
 
+# ------------------------------------------------------------------ programs
+
+WINDOWS = sys.platform == "win32"
+
+
+def _program(name: str) -> str:
+    """The absolute path of a program from `PATH`, never one of the current folder, whose files an agent may have written. The
+    same rule as `factory.programs.program`; a name with a folder is returned as it is.
+
+    Raises FileNotFoundError, never RuleError: a program that is missing ends the check, and is no reason why one record,
+    such as a rejection, does not count.
+    """
+    return name if os.path.dirname(name) else _find(name, os.environ.get("PATH", ""))
+
+
+@lru_cache
+def _find(name: str, path: str) -> str:
+    file = f"{name}.exe" if WINDOWS and not os.path.splitext(name)[1] else name
+    for folder in path.split(os.pathsep):
+        found = os.path.join(folder, file)
+        if (Path(folder).is_absolute() and os.path.isfile(found) and os.access(found, os.X_OK)
+                and not os.path.samefile(folder, os.curdir)):
+            return found
+    raise FileNotFoundError(f"{file} is in no folder of PATH; the current folder and relative entries of PATH do not count")
+
+
 # ----------------------------------------------------------------------- git
 
 def _git(folder: Path | str, *args: str) -> subprocess.CompletedProcess:
     # UTC: Git compares the time of a commit with valid-before of a signer in the local time zone.
-    return subprocess.run(["git", "-C", str(folder), *args], env=dict(os.environ, LC_ALL="C", TZ="UTC"),
+    return subprocess.run([_program("git"), "-C", str(folder), *args], env=dict(os.environ, LC_ALL="C", TZ="UTC"),
                           stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
 
 
@@ -804,11 +835,11 @@ def _session_problems(record: Entry, records: list[Entry], trusted_dir, default_
     through the line the grant of that identifier added, so the grant lies
     earlier on the branch, is signed by a human approver and names the key.
     Every record that names the session counts toward its count, but its end.
-    Only an approval of a change must also be checked before `valid_until` and
-    without any end record; every other record stands once given: only its own
-    committer time is held against `valid_until`, and only an end record before
-    it on the branch. `project` is the repository, owner/name, that a policy
-    with `projects` must name.
+    Every record must lie on the branch before any end record of its session
+    (RC-023) and carry a committer time not after `valid_until`. Only an
+    approval of a change must also be checked before `valid_until`; every other
+    record stands once given. `project` is the repository, owner/name, that a
+    policy with `projects` must name.
     """
     if role_of(record.signer) != ROLE_SESSION:
         return []
@@ -892,7 +923,8 @@ def _budget_problem(approval: Entry, budget: Any, trusted_dir, default_head: str
 
 
 def _time_problems(record: Entry, grant: Entry, records: list[Entry], now: int, stands: bool) -> list[str]:
-    """Why the record lies outside the time of the session or after its end (ADR-0013, 4.4). `stands`: judged at its own time."""
+    """Why the record lies outside the time of the session, or on the branch after its first end record (ADR-0013, 4.4, as SR-047
+    says it since RC-023). `stands`: `valid_until` is held against the time of the record only, not against `now`."""
     until = _time_of(grant.data["valid_until"])
     problems = []
     if record.time > until:
@@ -900,9 +932,8 @@ def _time_problems(record: Entry, grant: Entry, records: list[Entry], now: int, 
                         f"({grant.data['valid_until']})")
     if not stands and now >= until:
         problems.append(f"the session {grant.id} was valid until {grant.data['valid_until']}, which has passed")
-    ended = [r for r in records if r.kind == "session-end" and r.data.get("session") == grant.id]
-    if stands:
-        ended = [r for r in ended if records.index(r) < records.index(record)]
+    before = records[:records.index(record)]                # the order of the branch, never a time a record names
+    ended = [r for r in before if r.kind == "session-end" and r.data.get("session") == grant.id]
     if ended:
         problems.append(f"the session {grant.id} ended with {ended[0].id}")
     return problems
@@ -933,7 +964,7 @@ def _policy(trusted_dir, default_head: str, allowed_signers: Path, approvers: tu
         for approver in approvers:
             if role_of(approver) != ROLE_HUMAN:
                 continue
-            verified = subprocess.run(["ssh-keygen", "-Y", "verify", "-f", str(allowed_signers), "-I", approver,
+            verified = subprocess.run([_program("ssh-keygen"), "-Y", "verify", "-f", str(allowed_signers), "-I", approver,
                                        "-n", POLICY_NAMESPACE, "-s", str(signature_file)], input=content, capture_output=True)
             if verified.returncode == 0:
                 return None, {"hash": "sha256:" + hashlib.sha256(content).hexdigest(), "session": session}
@@ -1544,7 +1575,7 @@ class GhCommand:
 
     def _run(self, *args: str, binary: bool = False) -> Any:
         try:
-            result = subprocess.run([self.executable, *args], stdin=subprocess.DEVNULL, capture_output=True, timeout=300)
+            result = subprocess.run([_program(self.executable), *args], stdin=subprocess.DEVNULL, capture_output=True, timeout=300)
         except (OSError, subprocess.TimeoutExpired) as exc:
             raise GitHubError(f"gh {args[0]} could not be run: {type(exc).__name__}") from None
         if result.returncode != 0:
@@ -1657,7 +1688,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.owner_verify:
         return _owner_verify(args, env)
     records, trusted = _absolute(args.records), _absolute(args.trusted)
-    # A path to gh is made absolute; a bare name stays a name, to be found on the PATH.
+    # A path to gh is made absolute; a bare name stays a name, looked for on PATH (`_program`).
     executable = str(_absolute(args.gh)) if os.path.dirname(args.gh) else args.gh
     try:
         head, number = env["HEAD_SHA"], int(env["PULL_REQUEST"])

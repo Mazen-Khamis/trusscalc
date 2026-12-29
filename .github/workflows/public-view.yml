@@ -11,7 +11,7 @@
 #
 # The commit of the factory is part of this file, so it changes only as every shipped
 # file does (ADR-0008, point 5). It is a full commit, never a tag or a branch: the merge
-# commit of pull request #136 on main, whose command center is the one built locally.
+# commit of pull request #170 on main, whose command center is the one built locally.
 #
 # A push to the records branch starts no workflow, because a commit of that branch
 # holds records only: the schedule brings new records to the page every 30 minutes.
@@ -35,7 +35,7 @@ concurrency:
 
 env:
   FACTORY_REPOSITORY: https://github.com/Mazen-Khamis/AI-Software-Factory
-  FACTORY_COMMIT: c500e61201f8cfd002738ab9d8c74c8f35351e00
+  FACTORY_COMMIT: a049a41a53aaf745b151e5a0b11ebba5a820377e
 
 jobs:
   # Holds only `contents: read`: the code that writes the page can publish nothing.
